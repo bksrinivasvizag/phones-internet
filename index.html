@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2F5FD0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Phones">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Phones &amp; Internet</title>
+<script src="config.js"></script>
+<script src="xlsx.js"></script>
+<style>
+:root{--bg:#F3F6FB;--card:#fff;--line:#DCE3EE;--line2:#EDF1F7;--text:#1B2433;--muted:#556070;--soft:#3D4757;
+  --blue:#2F5FD0;--blue2:#1D4AA8;--pale:#EAF1FE;--chip:#EEF3FA;--field:#C9D3E2;
+  --ok:#1F7A4D;--okbg:#E6F4EC;--warn:#8A4B00;--warnbg:#FFF4E5;--warnline:#F4CF9B;--err:#A3261E;--errbg:#FDECEC;--errline:#F2B8B5;--infoline:#BFD3F8;
+  font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+a{color:var(--blue)}a:hover{color:var(--blue2)}
+button,input,select,textarea{font:inherit;color:var(--text)}
+input,select,textarea{background:#fff;border:1px solid var(--field);border-radius:9px;padding:10px 12px;min-width:0;width:100%}
+textarea{resize:vertical;field-sizing:content;min-height:calc(2lh + 22px);max-height:calc(8lh + 22px)}
+:is(button,input,select,textarea,a):focus-visible{outline:3px solid #8DB3EA;outline-offset:1px}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px #D6E4F8}
+button{cursor:pointer;border-radius:9px;font-weight:600;padding:10px 16px;border:1px solid #BFD0E8;background:#fff;color:var(--blue);white-space:nowrap}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.primary:hover{background:var(--blue2)}
+button.danger{color:var(--err);border-color:#E7B4B4}
+button.link{border:0;background:none;padding:6px 4px;color:var(--blue)}
+button.small{padding:6px 10px;font-size:13px}
+label.f{display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+label.f>:is(input,select,textarea){font-size:15px;font-weight:400;color:var(--text)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--muted)}.small{font-size:13px}.tiny{font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--chip);color:var(--soft)}
+.pill.paid{background:var(--okbg);color:var(--ok)}
+.pill.soon,.pill.due{background:var(--warnbg);color:var(--warn)}
+.pill.overdue,.pill.closed{background:var(--errbg);color:var(--err)}
+.pill.open{background:var(--pale);color:var(--blue2)}
+.missing{color:var(--err)}
+
+/* Header */
+header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text)}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--blue);display:grid;place-items:center;flex:none}
+.brand b{font-size:17px}
+nav.top{display:flex;gap:4px}
+nav.top a,nav.bottom a{text-decoration:none;color:var(--muted);font-weight:500}
+nav.top a{padding:8px 14px;border-radius:8px}
+nav.top a[aria-current=page]{background:var(--pale);color:var(--blue2);font-weight:600}
+.grow{flex:1 1 0}
+.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:500;background:var(--okbg);color:var(--ok);white-space:nowrap}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.badge[data-state=pending],.badge[data-state=offline],.badge[data-state=saving],.badge[data-state=signin]{background:var(--warnbg);color:var(--warn)}
+.badge[data-state=error]{background:var(--errbg);color:var(--err)}
+#status{max-width:1280px;margin:0 auto;padding:8px 20px 0;font-size:14px;color:var(--muted)}
+#status:empty{display:none}
+main{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
+nav.bottom{display:none}
+.fab{display:none}
+
+/* Cards, lists, tables */
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.pad{padding:16px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+h1.title{font-size:25px;line-height:1.25;margin:3px 0 3px}
+h2.sub{font-size:17px}
+.grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.att{border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);background:#fff}
+.att .k{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.att .t{font-size:16px;font-weight:700}
+.att .d{font-size:13px;color:var(--soft)}
+.att button{align-self:flex-start;margin-top:4px;background:transparent}
+.att.bad{background:var(--errbg);border-color:var(--errline)}.att.bad .k,.att.bad button{color:var(--err);border-color:#E48A84}
+.att.warn{background:var(--warnbg);border-color:var(--warnline)}.att.warn .k,.att.warn button{color:var(--warn);border-color:#E2A75A}
+.att.info{background:var(--pale);border-color:var(--infoline)}.att.info .k,.att.info button{color:var(--blue2);border-color:#93B2EE}
+.allgood{background:var(--okbg);border:1px solid #BFE3CD;color:var(--ok);border-radius:12px;padding:14px 16px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.stat{padding:14px 16px}
+.stat .k{font-size:13px;color:var(--muted)}
+.stat .v{font-size:25px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat .d{font-size:13px;color:var(--muted)}
+.split{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.split>.main{flex:3 1 560px;min-width:0}
+.split>.side{flex:2 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.plan{padding:16px;display:flex;flex-direction:column;gap:8px}
+.plan .head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.plan .head b{font-size:16px}
+.bar2{height:10px;background:var(--line2);border-radius:999px;overflow:hidden}
+.bar2>span{display:block;height:100%;border-radius:999px;background:var(--blue)}
+.bar2.warn>span{background:#D97A0B}.bar2.bad>span{background:#C2372D}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:7px 12px;border-radius:999px;border:0;background:var(--chip);color:var(--soft);font-size:13px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600}
+.list{display:flex;flex-direction:column;gap:6px}
+.li{all:unset;box-sizing:border-box;cursor:pointer;text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);background:#fff}
+.li:hover{border-color:#BFD0E8}
+.li:focus-visible{outline:3px solid #8DB3EA}
+.li b{font-weight:600;display:block}
+.li .s{font-size:12px;color:var(--muted);display:block}
+.scroll{overflow-x:auto}
+table.t{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:clip}
+.t th,.t td{border-bottom:1px solid var(--line2);padding:10px 12px;text-align:left;vertical-align:top;font-size:14px}
+.t thead th{background:#F1F5FB;font-size:12px;font-weight:600;color:var(--muted);vertical-align:bottom;white-space:nowrap}
+.t tbody tr:last-child>*{border-bottom:0}
+.t tr.closed>*{color:var(--muted)}
+.t tr.expected>*{background:#F7F9FD}
+.t.nw th,.t.nw td{white-space:nowrap}
+.t .sub2{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.cell-btn{all:unset;cursor:pointer;display:block;border-radius:6px}
+.cell-btn:hover b,.cell-btn:hover .name{text-decoration:underline}
+.cell-btn:focus-visible{outline:3px solid #8DB3EA}
+.empty{padding:22px 18px;color:var(--muted);text-align:center}
+.notice{background:var(--warnbg);border:1px solid #F2D9A8;color:#6B3D00;border-radius:12px;padding:12px 14px;font-size:13px}
+.hero{max-width:520px;margin:40px auto;padding:28px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+.seg{display:flex;border:1px solid var(--field);border-radius:9px;overflow:hidden;background:#fff}
+.seg label{position:relative;flex:1;text-align:center;font-size:13px;color:var(--soft);cursor:pointer;border-left:1px solid var(--line)}
+.seg label:first-child{border-left:0}
+.seg input,.pills input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;margin:0;padding:0}
+.seg span{display:block;padding:9px 4px}
+.seg input:checked+span{background:var(--blue);color:#fff;font-weight:600}
+.seg input:focus-visible+span{outline:3px solid #8DB3EA;outline-offset:-3px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills label{position:relative;cursor:pointer}
+.pills span{display:block;padding:7px 12px;border-radius:999px;border:1px solid var(--field);background:#fff;font-size:13px}
+.pills input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.pills input:focus-visible+span{outline:3px solid #8DB3EA}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{font-size:12px;font-weight:600;color:var(--muted);padding:0;margin-bottom:6px}
+.choice{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
+.choice:has(input:checked){border:1.5px solid var(--blue);background:var(--pale)}
+.choice input{width:18px;height:18px;accent-color:var(--blue);margin:0;flex:none}
+.infobox{background:var(--pale);border:1px solid var(--infoline);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--soft)}
+.infobox b{color:var(--text)}
+.infobox:empty{display:none}
+.bigchoice{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;white-space:normal;padding:14px 16px;color:var(--text);font-weight:400}
+.bigchoice b{font-size:16px;color:var(--blue2)}
+
+/* Dialogs */
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 24px);color:inherit;box-shadow:0 20px 60px #1B243340;overflow-x:hidden}
+dialog::backdrop{background:#1B243373}
+dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.dh{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dh h2{font-size:17px;flex:1}
+.dh h2:focus{outline:none}
+.db{padding:16px 18px;display:flex;flex-direction:column;gap:13px;overflow:auto}
+.db>*{min-width:0}
+.df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.df .grow{flex:1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.err{color:var(--err);font-size:14px}
+.err:empty{display:none}
+.x{border:0;background:none;padding:8px;color:var(--text)}
+
+/* Phones */
+@media (max-width:899px){
+  .bar{padding:8px 14px;gap:8px}
+  nav.top,.top-actions{display:none}
+  .brand b{font-size:16px}
+  .badge{font-size:12px;padding:4px 10px}
+  #signOut{padding:7px 9px}
+  main{padding:14px 14px calc(96px + env(safe-area-inset-bottom))}
+  #status{padding:8px 14px 0}
+  nav.bottom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav.bottom a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:12px}
+  nav.bottom a[aria-current=page]{color:var(--blue);font-weight:600}
+  .fab{display:grid;place-items:center;position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:11;width:56px;height:56px;border-radius:50%;
+    border:0;background:var(--blue);color:#fff;padding:0;box-shadow:0 4px 14px #2F5FD066}
+  h1.title{font-size:21px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{padding:12px}
+  .stat .v{font-size:20px}
+  .stat .d{font-size:12px}
+  .grid-cards{grid-template-columns:minmax(0,1fr);gap:10px}
+  .wide-only{display:none!important}
+  dialog{width:100vw;max-width:100vw;max-height:calc(100dvh - env(safe-area-inset-top));margin:auto 0 0;border-radius:16px 16px 0 0}
+  dialog form{max-height:calc(100dvh - env(safe-area-inset-top))}
+  .df{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (min-width:900px){.narrow-only{display:none!important}}
+@media (max-width:520px){.wide-text{display:none}}
+@media (prefers-reduced-motion:no-preference){.li,.cell-btn{transition:border-color .15s}}
+</style>
+
+<header>
+ <div class="bar">
+  <a class="brand" href="#/home">
+   <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="10" height="20" rx="2"/><path d="M8 18h2"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/><path d="M20 6a8.5 8.5 0 0 1 0 12"/></svg></span>
+   <b>Phones<span class="wide-text"> &amp; Internet</span></b>
+  </a>
+  <nav class="top" aria-label="Sections">
+   <a href="#/home" data-nav="home">Home</a>
+   <a href="#/connections" data-nav="connections">Connections</a>
+   <a href="#/bills" data-nav="bills">Bills &amp; payments</a>
+  </nav>
+  <span class="grow"></span>
+  <span id="fileState" class="badge" role="status" hidden></span>
+  <button type="button" class="small" id="syncNow" hidden>Sync now</button>
+  <button type="button" class="small primary" id="signIn" hidden>Sign in with Microsoft</button>
+  <button type="button" class="small" id="signOut" aria-label="Sign out" title="Sign out" hidden><svg class="narrow-only" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span class="wide-only">Sign out</span></button>
+  <span class="row top-actions" id="topActions" hidden>
+   <button type="button" data-action="recordMenu">Record a payment</button>
+   <button type="button" class="primary" data-action="newConnection">+ Connection</button>
+  </span>
+ </div>
+</header>
+<p id="status" role="status">Loading…</p>
+<main id="view"></main>
+<nav class="bottom" aria-label="Sections" id="bottomNav" hidden>
+ <a href="#/home" data-nav="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/></svg>Home</a>
+ <a href="#/connections" data-nav="connections"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>Connections</a>
+ <a href="#/bills" data-nav="bills"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Bills</a>
+</nav>
+<button type="button" class="fab" id="fab" data-action="addMenu" aria-label="Add" title="Add" hidden><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<!-- What to add -->
+<dialog id="addDialog" aria-labelledby="aTitle">
+ <form method="dialog">
+  <div class="dh"><h2 id="aTitle" tabindex="-1">Add</h2><button type="button" class="x" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="db">
+   <button type="button" class="bigchoice" data-action="newBill"><b>Monthly bill</b><span class="small muted">This month’s bill: amount, last date, paid on</span></button>
+   <button type="button" class="bigchoice" data-action="newPlan"><b>Plan payment / renewal</b><span class="small muted">Broadband or yearly plan: 12+3, 12+2, 1 year…</span></button>
+   <button type="button" class="bigchoice" id="addConnChoice" data-action="newConnection"><b>New connection</b><span class="small muted">A mobile number or a broadband line</span></button>
+  </div>
+ </form>
+</dialog>
+
+<!-- Connection -->
+<dialog id="connDialog" aria-labelledby="cTitleH">
+ <form id="connForm" novalidate>
+  <div class="dh"><h2 id="cTitleH" tabindex="-1">Connection</h2><button type="button" class="x" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="db">
+   <fieldset><legend>Type</legend>
+    <div class="seg" id="cType">
+     <label><input type="radio" name="ctype" value="Mobile"><span>Mobile</span></label>
+     <label><input type="radio" name="ctype" value="Broadband"><span>Broadband</span></label>
+     <label><input type="radio" name="ctype" value="Landline"><span>Landline</span></label>
+    </div>
+   </fieldset>
+   <div class="two">
+    <label class="f"><span id="cNumberLabel">Mobile number</span><input id="cNumber" maxlength="40" autocomplete="off" inputmode="tel"></label>
+    <label class="f">Provider<input id="cProvider" list="providerList" maxlength="40" autocomplete="off" placeholder="Airtel"></label>
+   </div>
+   <label class="f">Connection name <span class="tiny muted" style="font-weight:400">(how it is called, e.g. “ACT Fiber”; optional for mobiles)</span><input id="cTitle" maxlength="80" autocomplete="off"></label>
+   <label class="f">Account no.<input id="cAccount" maxlength="60" autocomplete="off"></label>
+   <label class="f">Connection on name (whose KYC)<input id="cName" list="nameList" maxlength="120" autocomplete="off" placeholder="e.g. B Srinivas"></label>
+   <div class="two">
+    <label class="f">Used by<input id="cUsedBy" maxlength="120" autocomplete="off" placeholder="person or purpose"></label>
+    <label class="f">Center<input id="cCenter" list="centerList" maxlength="120" autocomplete="off" placeholder="e.g. Maharanipeta"></label>
+   </div>
+   <div class="two">
+    <label class="f">Connection date<input id="cConnected" type="date"></label>
+    <label class="f">Status<select id="cStatus"><option>Active</option><option>Closed</option></select></label>
+   </div>
+   <fieldset><legend>How it is paid</legend>
+    <div class="stack" style="gap:6px" id="cBilling">
+     <label class="choice"><input type="radio" name="billing" value="Corporate bill"><span>In the corporate monthly bill</span></label>
+     <label class="choice"><input type="radio" name="billing" value="Own monthly bill"><span>Own monthly bill</span></label>
+     <label class="choice"><input type="radio" name="billing" value="Prepaid"><span>Prepaid recharge</span></label>
+     <label class="choice"><input type="radio" name="billing" value="Plan"><span>Plan paid ahead (1 year, 12+3, 12+2…)</span></label>
+    </div>
+   </fieldset>
+   <div class="two">
+    <label class="f">Plan<input id="cPlan" maxlength="120" autocomplete="off" placeholder="e.g. ₹199 · 2 GB/day"></label>
+    <label class="f" id="cRentBox">Monthly amount (₹)<input id="cRent" type="number" min="0" step="any" inputmode="decimal"></label>
+   </div>
+   <label class="f" id="cValidBox">Recharge valid till<input id="cValidTill" type="date"></label>
+   <label class="f">Notes<textarea id="cNotes" rows="2" maxlength="1000"></textarea></label>
+   <p class="err" id="cError" role="alert"></p>
+  </div>
+  <div class="df">
+   <button type="button" class="danger" id="cDelete">Delete</button>
+   <span class="grow"></span>
+   <button type="button" data-close>Cancel</button>
+   <button type="submit" class="primary">Save</button>
+  </div>
+ </form>
+</dialog>
+
+<!-- Monthly bill -->
+<dialog id="billDialog" aria-labelledby="bTitle">
+ <form id="billForm" novalidate>
+  <div class="dh"><h2 id="bTitle" tabindex="-1">Monthly bill</h2><button type="button" class="x" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="db">
+   <div class="two">
+    <label class="f">Bill<input id="bBill" list="billList" maxlength="80" autocomplete="off"></label>
+    <label class="f">Month<select id="bMonth"></select></label>
+   </div>
+   <p class="infobox" id="bExisting"></p>
+   <div class="two">
+    <label class="f">Bill amount (₹)<input id="bAmount" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f">No. connections<input id="bCount" type="number" min="0" step="1" inputmode="numeric"></label>
+   </div>
+   <div class="two">
+    <label class="f">Payment last date<input id="bDue" type="date"></label>
+    <label class="f">Paid on <span class="tiny muted" style="font-weight:400">(if paid)</span><input id="bPaid" type="date"></label>
+   </div>
+   <fieldset><legend>Paid by</legend>
+    <div class="pills" id="bPaidBy">
+     <label><input type="radio" name="bpaidby" value="Online"><span>Online</span></label>
+     <label><input type="radio" name="bpaidby" value="UPI"><span>UPI</span></label>
+     <label><input type="radio" name="bpaidby" value="Auto-debit"><span>Auto-debit</span></label>
+     <label><input type="radio" name="bpaidby" value="Cheque"><span>Cheque</span></label>
+     <label><input type="radio" name="bpaidby" value="Cash"><span>Cash</span></label>
+    </div>
+   </fieldset>
+   <label class="f">Ref. / cheque no.<input id="bRef" maxlength="60" autocomplete="off"></label>
+   <label class="f">Remarks<textarea id="bNotes" rows="2" maxlength="1000"></textarea></label>
+   <p class="err" id="bError" role="alert"></p>
+  </div>
+  <div class="df">
+   <button type="button" class="danger" id="bDelete">Delete</button>
+   <span class="grow"></span>
+   <button type="button" data-close>Cancel</button>
+   <button type="submit" class="primary">Save bill</button>
+  </div>
+ </form>
+</dialog>
+
+<!-- Plan payment -->
+<dialog id="planDialog" aria-labelledby="pTitle">
+ <form id="planForm" novalidate>
+  <div class="dh"><h2 id="pTitle" tabindex="-1">Plan payment</h2><button type="button" class="x" data-close aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="db">
+   <label class="f">Connection<select id="pConn"></select></label>
+   <div class="two">
+    <label class="f">Paid on<input id="pPaid" type="date"></label>
+    <label class="f">Amount (₹)<input id="pAmount" type="number" min="0" step="any" inputmode="decimal"></label>
+   </div>
+   <fieldset><legend>Plan</legend>
+    <div class="pills" id="pChips">
+     <label><input type="radio" name="pchip" value="1|1 month"><span>1 month</span></label>
+     <label><input type="radio" name="pchip" value="3|3 months"><span>3 months</span></label>
+     <label><input type="radio" name="pchip" value="6|6 months"><span>6 months</span></label>
+     <label><input type="radio" name="pchip" value="7|6+1"><span>6+1</span></label>
+     <label><input type="radio" name="pchip" value="12|1 Year"><span>1 year</span></label>
+     <label><input type="radio" name="pchip" value="14|12+2"><span>12+2</span></label>
+     <label><input type="radio" name="pchip" value="15|12+3"><span>12+3</span></label>
+    </div>
+   </fieldset>
+   <div class="two">
+    <label class="f">Plan details<input id="pPlan" maxlength="120" autocomplete="off" placeholder="e.g. 12+3 · 100 Mbps"></label>
+    <label class="f">Months<input id="pMonths" type="number" min="0" step="1" inputmode="numeric"></label>
+   </div>
+   <div class="two">
+    <label class="f">Plan from<input id="pFrom" type="date"></label>
+    <label class="f">Plan to<input id="pTo" type="date"></label>
+   </div>
+   <p class="infobox" id="pSummary"></p>
+   <fieldset><legend>Paid by</legend>
+    <div class="pills" id="pPaidBy">
+     <label><input type="radio" name="ppaidby" value="Online"><span>Online</span></label>
+     <label><input type="radio" name="ppaidby" value="UPI"><span>UPI</span></label>
+     <label><input type="radio" name="ppaidby" value="Amazon Pay"><span>Amazon Pay</span></label>
+     <label><input type="radio" name="ppaidby" value="Cheque"><span>Cheque</span></label>
+     <label><input type="radio" name="ppaidby" value="Cash"><span>Cash</span></label>
+    </div>
+   </fieldset>
+   <label class="f">Remarks <span class="tiny muted" style="font-weight:400">(cheque no., receipt…)</span><textarea id="pNotes" rows="2" maxlength="1000"></textarea></label>
+   <p class="err" id="pError" role="alert"></p>
+  </div>
+  <div class="df">
+   <button type="button" class="danger" id="pDelete">Delete</button>
+   <span class="grow"></span>
+   <button type="button" data-close>Cancel</button>
+   <button type="submit" class="primary">Save payment</button>
+  </div>
+ </form>
+</dialog>
+
+<datalist id="providerList"><option value="Airtel"><option value="Jio"><option value="BSNL"><option value="Vi"><option value="ACT"></datalist>
+<datalist id="nameList"></datalist><datalist id="centerList"></datalist><datalist id="billList"></datalist>
+
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const utf8=new TextEncoder();
+const excelType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const SHEET_KEYS=PIXlsx.SHEETS.map(s=>s.key);
+const PLAN_WARN_DAYS=45, BILL_WARN_DAYS=7, PREPAID_WARN_DAYS=10;
+const esc=text=>String(text??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const norm=text=>String(text??'').trim().toLowerCase().replace(/\s+/g,' ');
+const blank=value=>value===null||value===undefined||value==='';
+const same=(a,b)=>blank(a)&&blank(b) || (typeof a==='number'||typeof b==='number' ? Number(a)===Number(b)&&!blank(a)&&!blank(b) : String(a??'')===String(b??''));
+const inr=new Intl.NumberFormat('en-IN',{maximumFractionDigits:2});
+const inr2=new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=value=>blank(value)||!Number.isFinite(Number(value))?'':'₹'+(Number.isInteger(Math.round(Number(value)*100)/100)?inr.format(Number(value)):inr2.format(Number(value)));
+const rupees=value=>money(Math.round(Number(value)));
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const isIso=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'');
+const showDate=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?m[3]+' '+MONTHS[m[2]-1]+' '+m[1]:(iso||'');};
+const shortDate=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m?m[3]+' '+MONTHS[m[2]-1]+(m[1]===today().slice(0,4)?'':' '+m[1]):(iso||'');};
+const monthName=iso=>{const m=/^(\d{4})-(\d{2})/.exec(iso||'');return m?MONTHS[m[2]-1]+' '+m[1]:(iso||'');};
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const DAY=86400000;
+const dayNumber=iso=>Date.parse(iso+'T00:00:00Z')/DAY;
+const daysBetween=(from,to)=>Math.round(dayNumber(to)-dayNumber(from));
+const addDays=(iso,n)=>new Date(Date.parse(iso+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
+function addMonths(iso,n) {
+  const [y,m,d]=iso.split('-').map(Number);
+  const first=new Date(Date.UTC(y,m-1+n,1));
+  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  first.setUTCDate(Math.min(d,last));
+  return first.toISOString().slice(0,10);
+}
+const monthStart=iso=>iso.slice(0,8)+'01';
+const dayIn=(month,day)=>{const last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0)).getUTCDate();return month.slice(0,8)+String(Math.min(day,last)).padStart(2,'0');};
+const plural=(n,word)=>n+' '+word+(n===1?'':'s');
+const daysText=n=>n===0?'today':n===1?'tomorrow':'in '+plural(n,'day');
+const status=message=>{get('status').textContent=message;};
+const unsupported=message=>{throw new Error(message);};
+const enc=encodeURIComponent;
+const fmtNumber=value=>{const text=String(value??'').trim(), digits=text.replace(/\D/g,'');return digits.length===10&&/^[\d\s+-]+$/.test(text)?digits.slice(0,5)+' '+digits.slice(5):text;};
+
+// How many months a plan runs, from its name: "12+3" = 15, "1 Year" = 12, "6+1" = 7, "3 Months" = 3.
+function planMonths(text) {
+  const t=norm(text);
+  if (!t) return null;
+  let m=/(\d+)\s*m?\s*\+\s*(\d+)/.exec(t);
+  if (m) return Number(m[1])+Number(m[2]);
+  m=/(\d+)\s*(?:years?|yrs?)\b/.exec(t);
+  if (m) return 12*Number(m[1]);
+  if (/\b(one|a)\s+year\b|yearly|annual/.test(t)) return 12;
+  m=/(\d+)\s*(?:months?|mon|m)\b/.exec(t);
+  if (m) return Number(m[1]);
+  if (/\b(one|a)\s+month\b|monthly/.test(t)) return 1;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Data: the workbook's rows, and this device's changes waiting for OneDrive
+// ---------------------------------------------------------------------------
+let db=null;            // {connections, bills, plans, extra, otherTabs}
+let base=null;          // OneDrive copy this device has: {itemId, name, eTag, cTag, bytes, backupDay, webUrl}
+let pending=[];         // changes not yet saved to OneDrive
+let busyRebuilding=false;
+
+function hash(text) {
+  let value=0x811c9dc5;
+  for (const char of text) value=Math.imul(value^char.codePointAt(0),0x01000193);
+  return (value>>>0).toString(36);
+}
+const newId=prefix=>prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+// Rows typed in Excel have no ID yet. They get one made from their contents, so every
+// device gives the same row the same ID; it is written to the file at the next save.
+function assignIds(data) {
+  for (const sheet of SHEET_KEYS) {
+    const seen=new Set(), counts=new Map();
+    for (const record of data[sheet]) {
+      if (record.id && !seen.has(record.id)) {seen.add(record.id);continue;}
+      const {row,id,extra,...fields}=record;
+      const key=sheet+JSON.stringify(Object.keys(fields).sort().map(k=>[k,fields[k]]))+(id||'');
+      const n=(counts.get(key)||0)+1;
+      counts.set(key,n);
+      let made='x'+hash(key)+(n>1?'-'+n:'');
+      while (seen.has(made)) made+='x';
+      record.id=made;
+      seen.add(made);
+    }
+  }
+}
+function applyChange(change) {
+  // Returns the names of fields that could not be applied (changed on another device).
+  const list=db[change.sheet];
+  if (!list) unsupported('Unknown change.');
+  const index=list.findIndex(record=>record.id===change.id);
+  if (change.type==='delete') {
+    if (index>=0) list.splice(index,1);
+    return [];
+  }
+  let record=list[index];
+  const skipped=[];
+  if (!record) {
+    if (change.before) return ['*'];
+    record={id:change.id,extra:{}};
+    list.push(record);
+    Object.assign(record,change.fields);
+  } else {
+    for (const [field,value] of Object.entries(change.fields)) {
+      if (same(record[field],value)) continue;
+      if (change.before && field in change.before && !same(record[field],change.before[field])) {skipped.push(field);continue;}
+      record[field]=value;
+    }
+  }
+  return skipped;
+}
+function describeRecord(sheet,r) {
+  if (sheet==='connections') return '“'+(r.title||fmtNumber(r.number)||'connection')+'”';
+  if (sheet==='bills') return 'the '+(r.bill||'monthly')+' bill for '+monthName(r.month);
+  return 'the '+(r.connection||'plan')+' payment of '+showDate(r.paid);
+}
+function describeChange(change,fields) {
+  const record={...(change.fields||{}),...(change.before||{})};
+  return (change.type==='delete'?'Deleting ':'Change to ')+describeRecord(change.sheet,record)+(fields&&!fields.includes('*')?' ('+fields.join(', ')+')':'');
+}
+function userChanges(changes) {
+  if (busyRebuilding) {status('Syncing with OneDrive. Try again in a moment.');return false;}
+  for (const change of changes) applyChange(change);
+  pending.push(...changes);
+  savePending();
+  render();
+  showSyncState();
+  scheduleSync(1500);
+  return true;
+}
+const NAMING={connections:['title','number'],bills:['bill','month'],plans:['connection','paid']};
+function putChange(sheet,record,fields) {
+  // Only the fields that really change, with their old values to detect edits made elsewhere.
+  if (!record) return {type:'put',sheet,id:newId(sheet[0]),fields,before:null};
+  const changed={}, before={};
+  for (const [field,value] of Object.entries(fields)) {
+    if (same(record[field],value)) continue;
+    changed[field]=value;
+    before[field]=record[field]??null;
+  }
+  if (!Object.keys(changed).length) return null;
+  for (const field of NAMING[sheet]) if (!(field in before)) before[field]=record[field];
+  return {type:'put',sheet,id:record.id,fields:changed,before};
+}
+function deleteChange(sheet,record) {
+  const before={};
+  for (const field of NAMING[sheet]) before[field]=record[field];
+  return {type:'delete',sheet,id:record.id,before};
+}
+async function rebuild(bytes,changes) {
+  const data=await PIXlsx.read(bytes);
+  assignIds(data);
+  db=data;
+  const kept=[], skipped=[];
+  for (const change of changes) {
+    let fields;
+    try {fields=applyChange(change);}
+    catch(error) {skipped.push(describeChange(change)+' ('+error.message.replace(/\.$/,'')+')');continue;}
+    if (!fields.length) {kept.push(change);continue;}
+    skipped.push(describeChange(change,fields));
+    if (fields.includes('*')) continue;
+    const rest={...change,fields:{...change.fields}};
+    for (const field of fields) delete rest.fields[field];
+    if (Object.keys(rest.fields).length) kept.push(rest);
+  }
+  render();
+  return {kept,skipped};
+}
+async function withRebuildLock(task) {
+  busyRebuilding=true;
+  try {return await task();} finally {busyRebuilding=false;}
+}
+function exportWorkbook() {
+  return PIXlsx.write(db);
+}
+
+// ---------------------------------------------------------------------------
+// What the screens show, worked out from the rows
+// ---------------------------------------------------------------------------
+const isActive=c=>norm(c.status)!=='closed';
+const isMobile=c=>!norm(c.type)||norm(c.type)==='mobile';
+const connLabel=c=>String(c.title||'').trim()||fmtNumber(c.number)||String(c.provider||'').trim()||'Connection';
+const connKey=c=>norm(c.title||c.number||c.provider);
+const billingOf=c=>norm(c.billing);
+const needsName=c=>isActive(c)&&!String(c.name||'').trim();
+const byMonthDesc=(a,b)=>String(b.month||'').localeCompare(String(a.month||''));
+
+// Monthly bills, grouped by the "Bill" column (for example "Airtel corporate plan").
+function billSeries() {
+  const map=new Map();
+  const add=name=>{
+    const label=String(name||'').trim()||'Monthly bill', key=norm(label);
+    if (!map.has(key)) map.set(key,{key,name:label,rows:[]});
+    return map.get(key);
+  };
+  for (const c of db.connections) if (isActive(c)&&billingOf(c)==='own monthly bill') add(connLabel(c)).connection=c;
+  for (const b of db.bills) add(b.bill).rows.push(b);
+  for (const s of map.values()) {
+    s.rows.sort(byMonthDesc);
+    s.latest=s.rows.find(r=>isIso(r.month))||null;
+    const withDue=s.rows.find(r=>isIso(r.due));
+    s.dueDay=withDue?Number(withDue.due.slice(8)):null;
+  }
+  return [...map.values()].sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name));
+}
+const expectedDue=(series,month)=>series.dueDay?dayIn(month,series.dueDay):'';
+function billState(b) {
+  if (isIso(b.paid)) return {kind:'paid',text:'Paid'};
+  if (isIso(b.due)) {
+    const d=daysBetween(today(),b.due);
+    if (d<0) return {kind:'overdue',days:d,text:'Overdue by '+plural(-d,'day')};
+    return {kind:d<=BILL_WARN_DAYS?'soon':'due',days:d,text:d===0?'Last date today':'Due '+daysText(d)};
+  }
+  if (!blank(b.amount)) return {kind:'due',text:'Not paid'};
+  return {kind:'open',text:'Bill not in yet'};
+}
+const statePill=state=>'<span class="pill '+state.kind+'">'+(state.kind==='paid'?'✓ ':'')+esc(state.text)+'</span>';
+
+// Plans paid ahead (broadband 12+3 and so on), by connection.
+function planGroups() {
+  const map=new Map();
+  const add=(key,label,connection)=>{
+    if (!map.has(key)) map.set(key,{key,name:label,connection:null,payments:[]});
+    const group=map.get(key);
+    if (connection) {group.connection=connection;group.name=connLabel(connection);}
+    return group;
+  };
+  for (const c of db.connections) if (billingOf(c)==='plan') add(connKey(c),connLabel(c),c);
+  for (const p of db.plans) {
+    const key=norm(p.connection);
+    const c=db.connections.find(x=>connKey(x)===key||norm(x.title)===key||norm(x.number)===key);
+    add(c?connKey(c):key||'?',c?connLabel(c):String(p.connection||'').trim()||'Without a connection',c).payments.push(p);
+  }
+  for (const g of map.values()) {
+    g.payments.sort((a,b)=>String(b.paid||'').localeCompare(String(a.paid||'')));
+    g.current=g.payments.filter(p=>isIso(p.to)).sort((a,b)=>b.to.localeCompare(a.to))[0]||null;
+    g.active=!g.connection||isActive(g.connection);
+    if (g.current) {
+      g.daysLeft=daysBetween(today(),g.current.to);
+      const from=isIso(g.current.from)?g.current.from:g.current.paid;
+      const total=Math.max(1,daysBetween(from,g.current.to)+1);
+      g.used=Math.min(total,Math.max(0,daysBetween(from,today())+1));
+      g.total=total;
+      g.level=g.daysLeft<0?'bad':g.daysLeft<=PLAN_WARN_DAYS?'warn':'';
+    }
+  }
+  return [...map.values()].sort((a,b)=>Number(b.active)-Number(a.active)||(a.daysLeft??1e9)-(b.daysLeft??1e9)||a.name.localeCompare(b.name));
+}
+const planPeriod=p=>isIso(p.from)&&isIso(p.to)?showDate(p.from)+' → '+showDate(p.to):'';
+
+// Everything that needs doing, most urgent first.
+function attention() {
+  const out=[], now=today(), thisMonth=monthStart(now);
+  for (const s of billSeries()) {
+    for (const b of s.rows) {
+      const state=billState(b);
+      if (state.kind==='paid'||state.kind==='open'&&!isIso(b.due)) continue;
+      const level=state.kind==='overdue'?'bad':state.kind==='soon'?'warn':'info';
+      out.push({level,kicker:state.kind==='overdue'?'Overdue':'Not paid',title:s.name+' · '+monthName(b.month),
+        text:(blank(b.amount)?'':money(b.amount)+' · ')+(isIso(b.due)?'last date '+showDate(b.due)+' ('+(state.days<0?plural(-state.days,'day')+' ago':daysText(state.days))+')':'no last date noted'),
+        button:'Mark as paid',action:'payBill',data:b.id});
+    }
+    const latest=s.latest;
+    const current=s.rows.find(r=>r.month===thisMonth);
+    if (!current && (!latest || latest.month<thisMonth)) {
+      const due=expectedDue(s,thisMonth), d=due?daysBetween(now,due):null;
+      out.push({level:d!==null&&d<0?'bad':d!==null&&d<=BILL_WARN_DAYS?'warn':'info',kicker:'Bill not entered',title:s.name+' · '+monthName(thisMonth),
+        text:(due?'Last date usually '+showDate(due)+'. ':'')+(latest?'Last bill: '+monthName(latest.month)+(blank(latest.amount)?'':' · '+money(latest.amount)):'No bills yet.'),
+        button:'Record the bill',action:'newBill',data:s.name});
+    } else if (current && isIso(current.paid)) {
+      const next=addMonths(thisMonth,1);
+      if (!s.rows.some(r=>r.month===next)) {
+        const due=expectedDue(s,next);
+        out.push({level:'info',kicker:'Next bill',title:s.name+' · '+monthName(next),
+          text:(due?'Last date usually '+showDate(due)+'. ':'')+monthName(thisMonth)+'’s '+(blank(current.amount)?'bill':money(current.amount))+' was paid on '+showDate(current.paid)+'.',
+          button:'Record the bill',action:'newBill',data:s.name});
+      }
+    }
+  }
+  for (const g of planGroups()) {
+    if (!g.active) continue;
+    if (!g.current) {
+      out.push({level:'plain',kicker:'Plan period missing',title:g.name,text:'No plan payment with a period yet. Record the last payment so the app can remind you before it ends.',
+        button:'Record payment',action:'newPlan',data:g.name});
+      continue;
+    }
+    if (!g.level) continue;
+    const p=g.current;
+    out.push({level:g.level,kicker:g.daysLeft<0?'Plan ended':'Plan ending · '+plural(g.daysLeft,'day'),title:g.name,
+      text:(p.plan?p.plan+' plan ':'Plan ')+(g.daysLeft<0?'ended on ':'ends on ')+'<b>'+esc(showDate(p.to))+'</b>'+(g.daysLeft<0?' ('+plural(-g.daysLeft,'day')+' ago)':'')+'. Last paid '+esc(money(p.amount)||'')+' on '+esc(showDate(p.paid))+'.',
+      html:true,button:g.daysLeft<0?'Record renewal':'Record renewal',action:'newPlan',data:g.name});
+  }
+  for (const c of db.connections) {
+    if (!isActive(c)||billingOf(c)!=='prepaid'||!isIso(c.validTill)) continue;
+    const d=daysBetween(now,c.validTill);
+    if (d>PREPAID_WARN_DAYS) continue;
+    out.push({level:d<0?'bad':'warn',kicker:d<0?'Recharge expired':'Recharge ends '+daysText(d),title:connLabel(c),
+      text:[c.usedBy,c.plan,'valid till '+showDate(c.validTill)].filter(Boolean).join(' · '),button:'Update',action:'editConnection',data:c.id});
+  }
+  const unnamed=db.connections.filter(needsName);
+  if (unnamed.length) out.push({level:'plain',kicker:'Missing details',title:plural(unnamed.length,'connection')+' without a name',
+    text:'“Connection on name” (whose KYC) is not filled in'+(unnamed.length<=3?': '+unnamed.map(connLabel).join(', '):'')+'.',button:'Fill them in',action:'goMissing'});
+  const order={bad:0,warn:1,info:2,plain:3};
+  return out.sort((a,b)=>order[a.level]-order[b.level]);
+}
+
+// ---------------------------------------------------------------------------
+// Screens
+// ---------------------------------------------------------------------------
+let route={view:'home'}, connFilter='all', connSearch='';
+function parseRoute() {
+  const [view,...rest]=location.hash.replace(/^#\/?/,'').split('/');
+  const arg=rest.length?decodeURIComponent(rest.join('/')):null;
+  route={view:['home','connections','bills'].includes(view)?view:'home',arg};
+  if (route.view==='connections'&&arg&&['all','mobile','broadband','missing','closed'].includes(arg)) connFilter=arg;
+}
+function setNav() {
+  for (const link of document.querySelectorAll('[data-nav]')) {
+    if (link.dataset.nav===route.view) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
+  }
+}
+function render() {
+  setNav();
+  const ready=Boolean(db);
+  get('bottomNav').hidden=!ready;
+  get('fab').hidden=!ready;
+  get('topActions').hidden=!ready;
+  if (!ready) {renderWelcome();return;}
+  fillLists();
+  const view=get('view');
+  const scrollY=window.scrollY;
+  if (route.view==='connections') view.innerHTML=connectionsView();
+  else if (route.view==='bills') view.innerHTML=billsView();
+  else view.innerHTML=homeView();
+  if (keepScroll) window.scrollTo(0,scrollY);
+  keepScroll=false;
+  restoreFocus();
+}
+let keepScroll=false, focusAfter=null;
+function restoreFocus() {
+  if (!focusAfter) return;
+  const element=document.querySelector(focusAfter.selector);
+  if (element) {element.focus();if (focusAfter.caret!==undefined && element.setSelectionRange) element.setSelectionRange(focusAfter.caret,focusAfter.caret);}
+  focusAfter=null;
+}
+const LOGO='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="10" height="20" rx="2"/><path d="M8 18h2"/><path d="M17.5 8.5a5 5 0 0 1 0 7"/><path d="M20 6a8.5 8.5 0 0 1 0 12"/></svg>';
+function renderWelcome() {
+  const view=get('view');
+  if (!CONFIG.CLIENT_ID) {
+    view.innerHTML='<div class="card hero"><h1 class="title">Setup needed</h1><p class="muted">This app is not connected to Microsoft yet. Add the Application (client) ID to <b>config.js</b>, as described in SETUP.md.</p></div>';
+  } else if (needsSignIn) {
+    view.innerHTML='<div class="card hero"><span class="logo" style="width:58px;height:58px;border-radius:14px" aria-hidden="true">'+LOGO+'</span>'+
+      '<h1 class="title">Phones &amp; Internet</h1><p class="muted">Mobile numbers, broadband connections, monthly bills and plan renewals, kept in <b>'+esc(CONFIG.FILE_PATH)+'</b> in your OneDrive.</p>'+
+      '<button type="button" class="primary" data-action="signIn">Sign in with Microsoft</button></div>';
+  } else view.innerHTML='<div class="empty">Opening the workbook from OneDrive…</div>';
+}
+function fillLists() {
+  const options=(id,values)=>{
+    const list=[...new Map(values.filter(v=>norm(v)).map(v=>[norm(v),String(v).trim()])).values()].sort((a,b)=>a.localeCompare(b));
+    const html=list.map(v=>'<option value="'+esc(v)+'">').join('');
+    if (get(id).dataset.html!==html) {get(id).innerHTML=html;get(id).dataset.html=html;}
+  };
+  options('nameList',db.connections.map(c=>c.name));
+  options('centerList',db.connections.map(c=>c.center));
+  options('billList',['Airtel corporate plan',...db.bills.map(b=>b.bill),...db.connections.filter(c=>billingOf(c)==='own monthly bill').map(connLabel)]);
+}
+function emptyState(text,button) {
+  return '<div class="card empty"><p>'+text+'</p>'+(button?'<p style="margin-top:12px">'+button+'</p>':'')+'</div>';
+}
+function attCard(a) {
+  return '<div class="att '+a.level+'"><div class="k">'+esc(a.kicker)+'</div><div class="t">'+esc(a.title)+'</div><div class="d">'+(a.html?a.text:esc(a.text))+'</div>'+
+    (a.button?'<button type="button" class="small" data-action="'+a.action+'"'+(a.data!==undefined?' data-id="'+esc(a.data)+'"':'')+'>'+esc(a.button)+'</button>':'')+'</div>';
+}
+function planCard(g,withButton=true) {
+  const p=g.current;
+  if (!p) return '<div class="card plan"><div class="head"><b>'+esc(g.name)+'</b></div><p class="small muted">No plan period recorded yet.</p>'+
+    (withButton?'<button type="button" class="small" style="align-self:flex-start" data-action="newPlan" data-id="'+esc(g.name)+'">Record payment</button>':'')+'</div>';
+  const pct=Math.round(g.used/g.total*100);
+  const left=g.daysLeft<0?'Ended '+plural(-g.daysLeft,'day')+' ago':g.used+' of '+g.total+' days used · '+plural(g.daysLeft,'day')+' left';
+  const color=g.level==='bad'?'var(--err)':g.level==='warn'?'var(--warn)':'var(--muted)';
+  return '<div class="card plan"><div class="head"><b>'+esc(g.name)+'</b><span class="small muted">'+esc([g.connection?.account?'Acc '+g.connection.account:'',p.plan].filter(Boolean).join(' · '))+'</span></div>'+
+    '<div class="small" style="color:var(--soft)">'+esc(planPeriod(p))+(blank(p.amount)?'':' · '+esc(money(p.amount)))+'</div>'+
+    '<div class="bar2 '+(g.level||'')+'" role="img" aria-label="'+pct+'% of the plan used"><span style="width:'+pct+'%"></span></div>'+
+    '<div class="small" style="font-weight:600;color:'+color+'">'+esc(left)+'</div>'+
+    (withButton?'<div class="row"><button type="button" class="small" data-action="newPlan" data-id="'+esc(g.name)+'">Record renewal</button><a class="small" href="#/bills">All payments</a></div>':'')+'</div>';
+}
+function billRows(s,limit) {
+  const thisMonth=monthStart(today());
+  const rows=s.rows.slice(0,limit).map(b=>{
+    const state=billState(b);
+    return '<tr><th scope="row"><button type="button" class="cell-btn" data-action="editBill" data-id="'+esc(b.id)+'"><b>'+esc(monthName(b.month)||'—')+'</b></button></th>'+
+      '<td class="num">'+esc(blank(b.count)?'':inr.format(b.count))+'</td><td class="num">'+esc(money(b.amount)||'—')+'</td>'+
+      '<td>'+(isIso(b.due)?esc(shortDate(b.due)):'<span class="muted">not noted</span>')+'</td><td>'+esc(isIso(b.paid)?shortDate(b.paid):'—')+(b.paidBy?'<span class="sub2">'+esc(b.paidBy)+'</span>':'')+'</td>'+
+      '<td>'+statePill(state)+(!isIso(b.paid)&&state.kind!=='open'?' <button type="button" class="link small" data-action="payBill" data-id="'+esc(b.id)+'">Mark paid</button>':'')+'</td></tr>';
+  });
+  if (!s.rows.some(r=>r.month>=thisMonth)) {
+    const month=s.latest&&s.latest.month>=thisMonth?addMonths(s.latest.month,1):thisMonth;
+    const due=expectedDue(s,month);
+    rows.unshift('<tr class="expected"><th scope="row"><b>'+esc(monthName(month))+'</b></th><td class="num">–</td><td class="num">–</td><td>'+(due?'~'+esc(shortDate(due)):'—')+'</td><td>—</td>'+
+      '<td><span class="pill open">Bill not in yet</span> <button type="button" class="link small" data-action="newBill" data-id="'+esc(s.name)+'">Record</button></td></tr>');
+  }
+  return '<div class="scroll"><table class="t nw" style="min-width:600px"><thead><tr><th scope="col">Month</th><th scope="col" class="num">Connections</th><th scope="col" class="num">Bill amount</th><th scope="col">Last date</th><th scope="col">Paid on</th><th scope="col">Status</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+}
+
+// Home
+function homeView() {
+  const items=attention();
+  const now=today(), year=now.slice(0,4);
+  const active=db.connections.filter(isActive);
+  const mobiles=active.filter(isMobile), broadband=active.filter(c=>norm(c.type)==='broadband');
+  const corporate=mobiles.filter(c=>billingOf(c)==='corporate bill').length;
+  const series=billSeries(), main=series[0];
+  const latestBill=main?.rows.find(r=>!blank(r.amount));
+  const billSpend=db.bills.filter(b=>String(b.month).startsWith(year)&&!blank(b.amount)).reduce((sum,b)=>sum+Number(b.amount||0),0);
+  const planSpend=db.plans.filter(p=>String(p.paid).startsWith(year)&&!blank(p.amount)).reduce((sum,p)=>sum+Number(p.amount||0),0);
+  const groups=planGroups().filter(g=>g.active);
+  return '<div class="stack" style="gap:24px">'+
+    '<section class="stack" style="gap:10px"><h2 class="sub">Needs attention</h2>'+
+      (items.length?'<div class="grid-cards">'+items.map(attCard).join('')+'</div>':'<div class="allgood">✓ All bills are paid and no plan is ending soon.</div>')+'</section>'+
+    '<section class="stats">'+
+      '<div class="card stat"><div class="k">Mobile numbers</div><div class="v">'+mobiles.length+'</div><div class="d">'+(corporate?esc(corporate+' in the corporate bill'):'active')+'</div></div>'+
+      '<div class="card stat"><div class="k">Broadband</div><div class="v">'+broadband.length+'</div><div class="d">'+esc(broadband.map(connLabel).join(' · ')||'none')+'</div></div>'+
+      '<div class="card stat"><div class="k">'+esc(latestBill?monthName(latestBill.month)+' bill':'Latest bill')+'</div><div class="v">'+esc(latestBill?money(latestBill.amount):'—')+'</div>'+
+        '<div class="d"'+(latestBill&&isIso(latestBill.paid)?' style="color:var(--ok);font-weight:600"':'')+'>'+esc(latestBill?(isIso(latestBill.paid)?'Paid '+shortDate(latestBill.paid):billState(latestBill).text)+(blank(latestBill.count)?'':' · '+plural(Number(latestBill.count),'connection')):'No bills yet')+'</div></div>'+
+      '<div class="card stat"><div class="k">Spent in '+year+'</div><div class="v">'+esc(rupees(billSpend+planSpend))+'</div><div class="d">Bills '+esc(rupees(billSpend))+' · Plans '+esc(rupees(planSpend))+'</div></div>'+
+    '</section>'+
+    '<section class="split">'+
+      '<div class="main card pad stack" style="gap:10px"><div class="between" style="align-items:center"><h2 class="sub">'+esc(main?main.name+': monthly bill':'Monthly bills')+'</h2>'+
+        '<button type="button" class="small" data-action="newBill"'+(main?' data-id="'+esc(main.name)+'"':'')+'>+ Record bill</button></div>'+
+        (main?billRows(main,8):'<p class="muted small">No monthly bills yet.</p>')+(series.length>1?'<a class="small" href="#/bills">'+plural(series.length-1,'more bill')+' on Bills</a>':'')+'</div>'+
+      '<div class="side">'+(groups.length?groups.map(g=>planCard(g)).join(''):'<div class="card pad small muted">No broadband or yearly plans yet.</div>')+'</div>'+
+    '</section></div>';
+}
+
+// Connections
+function connectionsView() {
+  const all=db.connections;
+  const counts={all:all.filter(isActive).length,mobile:all.filter(c=>isActive(c)&&isMobile(c)).length,
+    broadband:all.filter(c=>isActive(c)&&norm(c.type)==='broadband').length,missing:all.filter(needsName).length,closed:all.filter(c=>!isActive(c)).length};
+  const test={all:isActive,mobile:c=>isActive(c)&&isMobile(c),broadband:c=>isActive(c)&&norm(c.type)==='broadband',missing:needsName,closed:c=>!isActive(c)}[connFilter]||isActive;
+  const words=norm(connSearch).split(' ').filter(Boolean);
+  const shown=all.filter(test).filter(c=>words.every(w=>norm([c.title,c.number,String(c.number||'').replace(/\D/g,''),c.account,c.name,c.usedBy,c.center,c.provider,c.plan,c.notes].join(' ')).includes(w)));
+  const chip=(key,label)=>'<button type="button" data-action="connFilter" data-id="'+key+'" aria-pressed="'+(connFilter===key)+'">'+label+' ('+counts[key]+')</button>';
+  const paidText=c=>({'corporate bill':'Corporate bill','own monthly bill':'Own bill','prepaid':'Prepaid','plan':'Plan'}[billingOf(c)]||c.billing||'');
+  const rows=shown.map(c=>'<tr'+(isActive(c)?'':' class="closed"')+'><th scope="row"><button type="button" class="cell-btn" data-action="editConnection" data-id="'+esc(c.id)+'"><b>'+esc(connLabel(c))+'</b>'+
+      '<span class="sub2">'+esc([c.title&&c.number?fmtNumber(c.number):'',c.provider,norm(c.type)!=='mobile'?c.type:''].filter(Boolean).join(' · '))+'</span></button></th>'+
+    '<td>'+esc(c.account||'')+'</td><td>'+(c.name?esc(c.name):'<span class="missing">add name</span>')+'</td><td>'+esc(c.usedBy||'')+'</td><td>'+esc(c.center||'')+'</td>'+
+    '<td>'+esc(isIso(c.connected)?showDate(c.connected):c.connected||'')+'</td><td>'+esc(paidText(c))+(c.plan?'<span class="sub2">'+esc(c.plan)+'</span>':'')+
+      (isIso(c.validTill)?'<span class="sub2">till '+esc(shortDate(c.validTill))+'</span>':'')+'</td>'+
+    '<td>'+(isActive(c)?'':'<span class="pill closed">Closed</span>')+'</td></tr>').join('');
+  const cards=shown.map(c=>'<button type="button" class="li" data-action="editConnection" data-id="'+esc(c.id)+'"><span style="min-width:0"><b>'+esc(connLabel(c))+'</b>'+
+    '<span class="s'+(c.name?'':' missing')+'">'+esc(c.name?[c.name,c.center||c.usedBy].filter(Boolean).join(' · '):'Name not filled in'+(c.usedBy?' · '+c.usedBy:''))+'</span></span>'+
+    '<span class="tiny muted" style="text-align:right">'+esc(c.provider||'')+(isActive(c)?'':'<br>closed')+'</span></button>').join('');
+  return '<div class="stack">'+
+    '<div class="between"><h1 class="title">Connections</h1><button type="button" class="primary" data-action="newConnection">+ New connection</button></div>'+
+    '<div class="row" style="justify-content:space-between"><div class="chips" role="group" aria-label="Show">'+chip('all','All')+chip('mobile','Mobiles')+chip('broadband','Broadband')+chip('missing','Name missing')+(counts.closed?chip('closed','Closed'):'')+'</div>'+
+      '<label class="f" style="flex:0 1 300px">Search<input type="search" id="connSearch" value="'+esc(connSearch)+'" autocomplete="off" placeholder="number, name, center…"></label></div>'+
+    (shown.length?'<div class="scroll wide-only"><table class="t nw" style="min-width:980px"><thead><tr><th scope="col">Connection</th><th scope="col">Account no.</th><th scope="col">Connection on name</th><th scope="col">Used by</th><th scope="col">Center</th><th scope="col">Connected</th><th scope="col">How paid</th><th scope="col"><span class="wide-only">Status</span></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="list narrow-only">'+cards+'</div>'
+      :emptyState(all.length?'No connections match.':'No connections yet. Add your first mobile number or broadband line.',all.length?'':'<button type="button" class="primary" data-action="newConnection">+ New connection</button>'))+
+    '<p class="tiny muted">'+plural(shown.length,'connection')+' shown. Tap one to see or change its details.</p></div>';
+}
+
+// Bills and plan payments
+function billsView() {
+  const series=billSeries(), groups=planGroups();
+  const planTable=g=>'<div class="scroll"><table class="t nw" style="min-width:680px"><thead><tr><th scope="col">Paid on</th><th scope="col" class="num">Amount</th><th scope="col">Plan</th><th scope="col">Period</th><th scope="col">Paid by / remarks</th></tr></thead><tbody>'+
+    g.payments.map(p=>'<tr><th scope="row"><button type="button" class="cell-btn" data-action="editPlan" data-id="'+esc(p.id)+'"><b>'+esc(showDate(p.paid)||'—')+'</b></button></th><td class="num">'+esc(money(p.amount)||'—')+'</td>'+
+      '<td>'+esc(p.plan||'')+(blank(p.months)?'':'<span class="sub2">'+esc(plural(Number(p.months),'month'))+'</span>')+'</td><td>'+esc(planPeriod(p))+(p===g.current&&g.level?'<span class="sub2" style="color:'+(g.level==='bad'?'var(--err)':'var(--warn)')+';font-weight:600">'+(g.daysLeft<0?'ended':'ends '+daysText(g.daysLeft))+'</span>':'')+'</td>'+
+      '<td class="small">'+esc([p.paidBy,p.notes].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</tbody></table></div>';
+  return '<div class="stack" style="gap:22px">'+
+    '<div class="between"><div><h1 class="title">Bills &amp; payments</h1>'+(base?.webUrl?'<a class="small" href="'+esc(base.webUrl)+'" target="_blank" rel="noopener">Open the Excel file</a>':'')+'</div>'+
+      '<div class="row"><button type="button" data-action="newBill">+ Monthly bill</button><button type="button" class="primary" data-action="newPlan">+ Plan payment</button></div></div>'+
+    (series.length?series.map(s=>'<section class="card pad stack" style="gap:10px"><div class="between" style="align-items:center"><h2 class="sub">'+esc(s.name)+'</h2>'+
+      '<button type="button" class="small" data-action="newBill" data-id="'+esc(s.name)+'">+ Record bill</button></div>'+billRows(s,999)+'</section>').join('')
+      :emptyState('No monthly bills yet.'))+
+    '<h2 class="sub" style="margin-top:6px">Plan payments</h2>'+
+    (groups.length?groups.map(g=>'<section class="card pad stack" style="gap:10px"><div class="between" style="align-items:center"><div><h2 class="sub">'+esc(g.name)+'</h2>'+
+      '<div class="small muted">'+esc(g.current?'Current plan: '+planPeriod(g.current):'No plan period yet')+(g.active?'':' · closed')+'</div></div>'+
+      '<button type="button" class="small" data-action="newPlan" data-id="'+esc(g.name)+'">+ Record payment</button></div>'+
+      (g.payments.length?planTable(g):'<p class="small muted">No payments yet.</p>')+'</section>').join('')
+      :emptyState('No plan payments yet. Use this for broadband and other plans paid for a year or more.'))+
+  '</div>';
+}
+
+// ---------------------------------------------------------------------------
+// Form helpers
+// ---------------------------------------------------------------------------
+const radioValue=name=>document.querySelector('input[name='+name+']:checked')?.value||'';
+const setRadio=(name,value)=>{for (const input of document.querySelectorAll('input[name='+name+']')) input.checked=input.value===value;};
+const numberValue=id=>{const text=get(id).value.trim();return text===''?null:Number(text);};
+function badNumber(ids,errorId) {
+  for (const [id,name] of ids) {
+    const value=numberValue(id);
+    if (value!==null && (!Number.isFinite(value) || value<0)) {get(errorId).textContent='Check the '+name+'.';get(id).focus();return true;}
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Connection window
+// ---------------------------------------------------------------------------
+let editingConn=null;
+function openConnection(record=null) {
+  if (!db) return;
+  editingConn=record;
+  const c=record||{};
+  get('cTitleH').textContent=record?connLabel(record):'New connection';
+  const type=['mobile','broadband','landline'].includes(norm(c.type))?norm(c.type)[0].toUpperCase()+norm(c.type).slice(1):record&&c.type?'':'Mobile';
+  setRadio('ctype',type);
+  const fields={cNumber:'number',cProvider:'provider',cTitle:'title',cAccount:'account',cName:'name',cUsedBy:'usedBy',cCenter:'center',cPlan:'plan',cNotes:'notes'};
+  for (const [id,key] of Object.entries(fields)) get(id).value=c[key]??'';
+  if (!record) get('cProvider').value='Airtel';
+  get('cConnected').value=isIso(c.connected)?c.connected:'';
+  get('cValidTill').value=isIso(c.validTill)?c.validTill:'';
+  get('cRent').value=c.rent??'';
+  get('cStatus').value=isActive(c)?'Active':'Closed';
+  const billing=['Corporate bill','Own monthly bill','Prepaid','Plan'].find(b=>norm(b)===billingOf(c))||(record?'':'Corporate bill');
+  setRadio('billing',billing);
+  get('cDelete').hidden=!record;
+  get('cError').textContent='';
+  connUpdated();
+  get('connDialog').showModal();
+  (record?(c.name?get('cTitleH'):get('cName')):get('cNumber')).focus();
+}
+function connUpdated() {
+  const type=radioValue('ctype'), billing=radioValue('billing');
+  get('cNumberLabel').textContent=type==='Broadband'?'User ID / number':type==='Landline'?'Phone number':'Mobile number';
+  get('cValidBox').hidden=billing!=='Prepaid';
+  get('cRentBox').hidden=!['Own monthly bill','Prepaid'].includes(billing);
+}
+get('cType').addEventListener('change',()=>{
+  // A broadband line is usually paid as a plan.
+  if (radioValue('ctype')==='Broadband' && !editingConn && radioValue('billing')==='Corporate bill') setRadio('billing','Plan');
+  connUpdated();
+});
+get('cBilling').addEventListener('change',connUpdated);
+get('connForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  get('cError').textContent='';
+  const billing=radioValue('billing');
+  const fields={type:radioValue('ctype'),title:get('cTitle').value.trim(),provider:get('cProvider').value.trim(),number:get('cNumber').value.trim(),
+    account:get('cAccount').value.trim(),name:get('cName').value.trim(),usedBy:get('cUsedBy').value.trim(),center:get('cCenter').value.trim(),
+    connected:get('cConnected').value,billing,plan:get('cPlan').value.trim(),
+    rent:['Own monthly bill','Prepaid'].includes(billing)?numberValue('cRent'):(editingConn?.rent??null),
+    validTill:billing==='Prepaid'?get('cValidTill').value:(editingConn?.validTill??''),
+    status:get('cStatus').value,notes:get('cNotes').value.trim()};
+  if (!fields.number && !fields.title) {get('cError').textContent='Enter the number, or a name for the connection.';get('cNumber').focus();return;}
+  if (badNumber([['cRent','monthly amount']],'cError')) return;
+  const digits=fields.number.replace(/\D/g,'');
+  const twin=db.connections.find(c=>c!==editingConn && (fields.number && norm(c.number)===norm(fields.number) || digits.length>=8 && String(c.number||'').replace(/\D/g,'')===digits));
+  if (twin) {get('cError').textContent=fmtNumber(fields.number)+' is already in the list'+(isActive(twin)?'':' (closed)')+'.';get('cNumber').focus();return;}
+  const changes=[putChange('connections',editingConn,fields)];
+  // A new name for a plan connection also changes its plan payments.
+  if (editingConn && billingOf(editingConn)==='plan' && connKey(editingConn)!==norm(fields.title||fields.number||fields.provider)) {
+    const oldKeys=[connKey(editingConn),norm(editingConn.title),norm(editingConn.number)].filter(Boolean);
+    for (const p of db.plans) if (oldKeys.includes(norm(p.connection))) changes.push(putChange('plans',p,{connection:fields.title||fields.number||fields.provider}));
+  }
+  if (userChanges(changes.filter(Boolean))) get('connDialog').close();
+});
+get('cDelete').onclick=()=>{
+  if (!editingConn) return;
+  if (!confirm('Delete '+connLabel(editingConn)+' from the list? If the connection was given up, choose Status “Closed” instead, which keeps its history.')) return;
+  if (userChanges([deleteChange('connections',editingConn)])) get('connDialog').close();
+};
+
+// ---------------------------------------------------------------------------
+// Monthly bill window
+// ---------------------------------------------------------------------------
+let editingBill=null;
+function monthOptions(selected) {
+  const now=monthStart(today()), list=[];
+  for (let n=2;n>=-24;n--) list.push(addMonths(now,n));
+  if (selected && !list.includes(selected)) list.push(selected);
+  list.sort().reverse();
+  get('bMonth').innerHTML=list.map(m=>'<option value="'+m+'">'+monthName(m)+'</option>').join('');
+  get('bMonth').value=selected;
+}
+function seriesNamed(name) {return billSeries().find(s=>s.key===norm(name||'Monthly bill'));}
+function openBill(record=null,preset={}) {
+  if (!db) return;
+  get('addDialog').close();
+  const now=monthStart(today());
+  let bill=record?.bill??preset.bill??billSeries()[0]?.name??'Airtel corporate plan';
+  let month=record?.month;
+  if (!month) {
+    const s=seriesNamed(bill);
+    // The first month after the last one entered, or this month.
+    month=s?.latest&&s.latest.month>=now?addMonths(s.latest.month,1):now;
+  }
+  get('bBill').value=bill;
+  monthOptions(month);
+  loadBill(record,preset);
+  get('billDialog').showModal();
+  (preset.paidToday?get('bPaid'):record?get('bTitle'):get('bAmount')).focus();
+}
+function loadBill(record,preset={}) {
+  editingBill=record;
+  const b=record||{};
+  const s=seriesNamed(get('bBill').value), month=get('bMonth').value;
+  get('bTitle').textContent=record?'Bill for '+monthName(record.month):'Monthly bill';
+  get('bAmount').value=b.amount??'';
+  const corporate=db.connections.filter(c=>isActive(c)&&billingOf(c)==='corporate bill').length;
+  get('bCount').value=b.count??(record?'':s?.latest?.count??(/corporate/i.test(get('bBill').value)&&corporate?corporate:''));
+  get('bDue').value=isIso(b.due)?b.due:record?'':expectedDue(s||{},month);
+  get('bPaid').value=isIso(b.paid)?b.paid:preset.paidToday?today():'';
+  setRadio('bpaidby',b.paidBy??(record?'':s?.rows.find(r=>r.paidBy)?.paidBy??''));
+  get('bRef').value=b.ref??'';
+  get('bNotes').value=b.notes??'';
+  get('bDelete').hidden=!record;
+  get('bError').textContent='';
+  get('bExisting').textContent='';
+}
+function billChoiceChanged() {
+  // Choosing a bill and month that are already entered opens that row instead of making a second one.
+  const s=seriesNamed(get('bBill').value), month=get('bMonth').value;
+  const existing=s?.rows.find(r=>r.month===month)||null;
+  if (existing===editingBill) return;
+  if (existing) {loadBill(existing,{quiet:true});get('bExisting').textContent='This bill is already entered. You are changing it.';}
+  else if (editingBill) {loadBill(null);get('bExisting').textContent='';}
+  else {
+    get('bDue').value=expectedDue(s||{},month);
+    get('bExisting').textContent='';
+  }
+}
+get('bMonth').addEventListener('change',billChoiceChanged);
+get('bBill').addEventListener('change',billChoiceChanged);
+get('billForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  get('bError').textContent='';
+  const fields={month:get('bMonth').value,bill:get('bBill').value.trim()||'Monthly bill',count:numberValue('bCount'),amount:numberValue('bAmount'),
+    due:get('bDue').value,paid:get('bPaid').value,paidBy:get('bPaid').value?radioValue('bpaidby'):(editingBill?.paidBy??''),ref:get('bRef').value.trim(),notes:get('bNotes').value.trim()};
+  if (badNumber([['bAmount','bill amount'],['bCount','number of connections']],'bError')) return;
+  if (fields.paid && fields.paid>today()) {get('bError').textContent='The paid-on date is in the future.';get('bPaid').focus();return;}
+  const change=putChange('bills',editingBill,fields);
+  if (!change || userChanges([change])) {
+    get('billDialog').close();
+    if (change) status('Saved the '+fields.bill+' bill for '+monthName(fields.month)+(fields.paid?', paid on '+showDate(fields.paid):', not paid yet')+'.');
+  }
+});
+get('bDelete').onclick=()=>{
+  if (!editingBill || !confirm('Delete the '+(editingBill.bill||'monthly')+' bill for '+monthName(editingBill.month)+'?')) return;
+  if (userChanges([deleteChange('bills',editingBill)])) get('billDialog').close();
+};
+
+// ---------------------------------------------------------------------------
+// Plan payment window
+// ---------------------------------------------------------------------------
+let editingPlan=null, periodTouched=false;
+function openPlan(record=null,preset={}) {
+  if (!db) return;
+  get('addDialog').close();
+  editingPlan=record;
+  const p=record||{};
+  const groups=planGroups();
+  const names=groups.map(g=>g.name);
+  const chosen=p.connection??preset.connection??groups.find(g=>g.active&&g.level)?.name??groups.find(g=>g.active)?.name??'';
+  const chosenGroup=groups.find(g=>g.key===norm(chosen)||norm(g.name)===norm(chosen));
+  const value=chosenGroup?chosenGroup.name:chosen;
+  if (value && !names.some(n=>norm(n)===norm(value))) names.push(value);
+  get('pConn').innerHTML=(names.length?'':'<option value="">Add a broadband connection first</option>')+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+  get('pConn').value=value;
+  get('pTitle').textContent=record?'Plan payment of '+showDate(record.paid):'Plan payment / renewal';
+  get('pPaid').value=isIso(p.paid)?p.paid:today();
+  const last=chosenGroup?.current;
+  get('pAmount').value=p.amount??'';
+  get('pPlan').value=p.plan??(record?'':last?.plan??'');
+  get('pMonths').value=p.months??(record?'':last?.months??planMonths(last?.plan)??'');
+  get('pFrom').value=isIso(p.from)?p.from:'';
+  get('pTo').value=isIso(p.to)?p.to:'';
+  setRadio('ppaidby',p.paidBy??(record?'':chosenGroup?.payments.find(x=>x.paidBy)?.paidBy??''));
+  get('pNotes').value=p.notes??'';
+  get('pDelete').hidden=!record;
+  get('pError').textContent='';
+  periodTouched=Boolean(record);
+  syncChip();
+  planUpdated();
+  get('planDialog').showModal();
+  (record?get('pTitle'):get('pAmount')).focus();
+}
+function syncChip() {
+  const months=numberValue('pMonths');
+  const match=[...document.querySelectorAll('input[name=pchip]')].find(i=>Number(i.value.split('|')[0])===months&&norm(get('pPlan').value).includes(norm(i.value.split('|')[1]).replace(/s$/,'')));
+  setRadio('pchip',match?match.value:'');
+}
+// The new period starts the day after the current plan ends (renewed early), or on the day paid.
+function suggestedPeriod() {
+  const paid=get('pPaid').value, months=numberValue('pMonths');
+  if (!isIso(paid) || !months || months<=0) return null;
+  const group=planGroups().find(g=>norm(g.name)===norm(get('pConn').value));
+  const previous=group?.payments.filter(p=>p!==editingPlan&&isIso(p.to)&&p.paid<=paid).sort((a,b)=>b.to.localeCompare(a.to))[0];
+  const from=previous&&previous.to>=paid?addDays(previous.to,1):paid;
+  return {from,to:addDays(addMonths(from,months),-1)};
+}
+function planUpdated() {
+  if (!periodTouched) {
+    const period=suggestedPeriod();
+    get('pFrom').value=period?.from||'';
+    get('pTo').value=period?.to||'';
+  }
+  const from=get('pFrom').value, to=get('pTo').value;
+  if (isIso(from)&&isIso(to)&&to>=from) {
+    const remind=addDays(to,-PLAN_WARN_DAYS);
+    get('pSummary').innerHTML='<b>'+esc(showDate(from))+' → '+esc(showDate(to))+'</b>'+(numberValue('pMonths')?' · '+esc(plural(numberValue('pMonths'),'month')):'')+
+      '<br>The app starts reminding you on '+esc(showDate(remind))+', '+PLAN_WARN_DAYS+' days before it ends.';
+  } else get('pSummary').textContent=numberValue('pMonths')?'':'Choose a plan or type the months to work out the plan period.';
+}
+get('pChips').addEventListener('change',()=>{
+  const [months,label]=radioValue('pchip').split('|');
+  get('pMonths').value=months;
+  const rest=get('pPlan').value.replace(/^\s*(\d+\s*\+\s*\d+|\d+\s*(months?|years?)|1 year|1 month)\s*(·\s*)?/i,'').trim();
+  get('pPlan').value=label+(rest?' · '+rest:'');
+  if (!editingPlan) periodTouched=false;
+  planUpdated();
+});
+get('pPlan').addEventListener('input',()=>{const m=planMonths(get('pPlan').value);if (m) get('pMonths').value=m;syncChip();planUpdated();});
+get('pMonths').addEventListener('input',()=>{syncChip();planUpdated();});
+for (const id of ['pPaid','pConn']) get(id).addEventListener('input',()=>{if (!editingPlan) periodTouched=false;planUpdated();});
+for (const id of ['pFrom','pTo']) get(id).addEventListener('input',()=>{periodTouched=true;planUpdated();});
+get('planForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  get('pError').textContent='';
+  const fields={connection:get('pConn').value,paid:get('pPaid').value,amount:numberValue('pAmount'),plan:get('pPlan').value.trim(),months:numberValue('pMonths'),
+    from:get('pFrom').value,to:get('pTo').value,paidBy:radioValue('ppaidby'),notes:get('pNotes').value.trim()};
+  if (!fields.connection) {get('pError').textContent='Add the broadband connection first (Connections → New connection, paid by Plan).';return;}
+  if (!isIso(fields.paid)) {get('pError').textContent='Enter the date it was paid.';get('pPaid').focus();return;}
+  if (badNumber([['pAmount','amount'],['pMonths','months']],'pError')) return;
+  if (isIso(fields.from)&&isIso(fields.to)&&fields.to<fields.from) {get('pError').textContent='“Plan to” is before “Plan from”.';get('pTo').focus();return;}
+  const change=putChange('plans',editingPlan,fields);
+  if (!change || userChanges([change])) {
+    get('planDialog').close();
+    if (change) status('Saved the '+fields.connection+' payment'+(isIso(fields.to)?'. The plan now runs to '+showDate(fields.to)+'.':'.'));
+  }
+});
+get('pDelete').onclick=()=>{
+  if (!editingPlan || !confirm('Delete the '+(editingPlan.connection||'plan')+' payment of '+showDate(editingPlan.paid)+'?')) return;
+  if (userChanges([deleteChange('plans',editingPlan)])) get('planDialog').close();
+};
+
+// ---------------------------------------------------------------------------
+// Clicks and typing on the screens
+// ---------------------------------------------------------------------------
+const actions={
+  addMenu:()=>{get('addDialog').showModal();get('aTitle').focus();},
+  recordMenu:()=>{get('addConnChoice').hidden=true;get('addDialog').showModal();get('aTitle').focus();},
+  newConnection:()=>{get('addDialog').close();openConnection(null);},
+  editConnection:d=>{const c=db.connections.find(x=>x.id===d.id);if (c) openConnection(c);},
+  newBill:d=>openBill(null,{bill:d.id}),
+  editBill:d=>{const b=db.bills.find(x=>x.id===d.id);if (b) openBill(b);},
+  payBill:d=>{const b=db.bills.find(x=>x.id===d.id);if (b) openBill(b,{paidToday:true});},
+  newPlan:d=>openPlan(null,{connection:d.id}),
+  editPlan:d=>{const p=db.plans.find(x=>x.id===d.id);if (p) openPlan(p);},
+  connFilter:d=>{connFilter=d.id;keepScroll=true;render();},
+  goMissing:()=>{connFilter='missing';connSearch='';if (location.hash==='#/connections/missing') render(); else location.hash='#/connections/missing';},
+  signIn:()=>signIn('select_account').catch(error=>status('Could not start sign-in. '+error.message)),
+};
+get('addDialog').addEventListener('close',()=>{get('addConnChoice').hidden=false;});
+document.addEventListener('click',event=>{
+  const closer=event.target.closest('[data-close]');
+  if (closer) {closer.closest('dialog').close();return;}
+  const button=event.target.closest('[data-action]');
+  if (button && actions[button.dataset.action]) {event.preventDefault();actions[button.dataset.action](button.dataset);}
+});
+document.addEventListener('input',event=>{
+  if (event.target.id==='connSearch') {connSearch=event.target.value;focusAfter={selector:'#connSearch',caret:event.target.selectionStart};keepScroll=true;render();}
+});
+addEventListener('hashchange',()=>{
+  parseRoute();
+  render();
+  window.scrollTo(0,0);
+});
+
+// ---------------------------------------------------------------------------
+// Storage on this device (IndexedDB)
+// ---------------------------------------------------------------------------
+function store(mode,key,value) {
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('phones-internet',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('state');
+    request.onerror=()=>reject(request.error);
+    request.onblocked=()=>reject(new Error('Storage on this device is busy.'));
+    request.onsuccess=()=>{
+      const database=request.result;
+      try {
+        const transaction=database.transaction('state',mode);
+        const objects=transaction.objectStore('state');
+        const result=mode==='readonly'?objects.get(key):value===undefined?objects.delete(key):objects.put(value,key);
+        transaction.oncomplete=()=>{database.close();resolve(result.result);};
+        transaction.onabort=()=>{database.close();reject(transaction.error);};
+      } catch(error) {database.close();reject(error);}
+    };
+  });
+}
+function savePending() {
+  return store('readwrite','pending',pending).catch(()=>{
+    status('Could not keep your changes on this device. Keep the app open until they reach OneDrive.');
+  });
+}
+async function fingerprint(buffer) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Microsoft sign-in (authorization code flow with PKCE; no passwords or
+// secrets are kept in this app)
+// ---------------------------------------------------------------------------
+const AUTH_KEY='pi-auth', PKCE_KEY='pi-pkce', ACCOUNT_KEY='pi-account', SILENT_KEY='pi-silent-renewal';
+const SCOPES='Files.ReadWrite offline_access';
+const SIGN_IN_LIFETIME=23*3600000;
+class SignInNeeded extends Error {}
+class Offline extends Error {}
+const redirectUri=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const base64url=buffer=>btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const randomText=length=>base64url(crypto.getRandomValues(new Uint8Array(length)));
+async function net(url,options) {
+  try {return await fetch(url,options);}
+  catch {throw new Offline('No connection to OneDrive.');}
+}
+async function signIn(prompt) {
+  const verifier=randomText(48), state=randomText(16);
+  localStorage.setItem(PKCE_KEY,JSON.stringify({verifier,state,silent:prompt==='none',hash:location.hash}));
+  const challenge=base64url(await crypto.subtle.digest('SHA-256',utf8.encode(verifier)));
+  const query=new URLSearchParams({client_id:CONFIG.CLIENT_ID,response_type:'code',redirect_uri:redirectUri(),
+    response_mode:'query',scope:SCOPES,state,code_challenge:challenge,code_challenge_method:'S256'});
+  if (prompt) query.set('prompt',prompt);
+  location.assign(CONFIG.AUTHORITY+'/authorize?'+query);
+}
+// Microsoft limits sign-ins for web apps to 24 hours. When the app opens after that,
+// it renews the sign-in without asking if the browser is still signed in to Microsoft.
+async function renewSignInSilently() {
+  if (!localStorage.getItem(ACCOUNT_KEY) || !navigator.onLine) return false;
+  const tokens=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
+  if (tokens && Date.now()-(tokens.signedInAt??0)<SIGN_IN_LIFETIME) return false;
+  if (Date.now()-Number(localStorage.getItem(SILENT_KEY)||0)<10*60000) return false;
+  try {await fetch(CONFIG.AUTHORITY+'/authorize',{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(5000)});}
+  catch {return false;}
+  localStorage.setItem(SILENT_KEY,String(Date.now()));
+  await signIn('none');
+  return true;
+}
+async function finishSignIn() {
+  const query=new URLSearchParams(location.search);
+  if (!query.has('code') && !query.has('error')) return;
+  const saved=JSON.parse(localStorage.getItem(PKCE_KEY)||'null');
+  history.replaceState(null,'',redirectUri()+(saved?.hash||''));
+  localStorage.removeItem(PKCE_KEY);
+  if (query.has('error') && saved?.silent) throw new Error('Sign in again to sync with OneDrive. Your changes are kept on this device.');
+  if (query.has('error')) throw new Error('Sign-in was not completed. '+(query.get('error_description')||query.get('error')));
+  if (!saved || saved.state!==query.get('state')) throw new Error('Sign-in could not be verified. Please sign in again.');
+  await tokenRequest({grant_type:'authorization_code',code:query.get('code'),redirect_uri:redirectUri(),code_verifier:saved.verifier});
+}
+async function tokenRequest(fields) {
+  const response=await net(CONFIG.AUTHORITY+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({client_id:CONFIG.CLIENT_ID,scope:SCOPES,...fields})});
+  const data=await response.json().catch(()=>({}));
+  if (!response.ok) {
+    const error=new Error(data.error_description||'Microsoft sign-in failed.');
+    error.code=data.error;
+    throw error;
+  }
+  const previous=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
+  const tokens={access:data.access_token,expires:Date.now()+(Number(data.expires_in)-120)*1000,refresh:data.refresh_token??fields.refresh_token,
+    signedInAt:fields.grant_type==='authorization_code'?Date.now():previous?.signedInAt??0};
+  localStorage.setItem(AUTH_KEY,JSON.stringify(tokens));
+  localStorage.setItem(ACCOUNT_KEY,'1');
+  return tokens;
+}
+async function accessToken() {
+  const tokens=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
+  if (!tokens) throw new SignInNeeded('Sign in to sync with OneDrive.');
+  if (tokens.access && tokens.expires>Date.now()) return tokens.access;
+  if (!tokens.refresh) throw new SignInNeeded('Sign in again to sync with OneDrive.');
+  try {return (await tokenRequest({grant_type:'refresh_token',refresh_token:tokens.refresh})).access;}
+  catch(error) {
+    if (error instanceof Offline) throw error;
+    localStorage.removeItem(AUTH_KEY);
+    throw new SignInNeeded('Your Microsoft sign-in has expired. Sign in again to sync.');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// OneDrive (Microsoft Graph)
+// ---------------------------------------------------------------------------
+async function graph(path,options={},retry=true) {
+  const token=await accessToken();
+  const url=/^https?:/.test(path)?path:CONFIG.GRAPH+path;
+  const response=await net(url,{...options,headers:{...options.headers,Authorization:'Bearer '+token}});
+  if (response.status===401 && retry) {
+    const tokens=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
+    if (tokens) localStorage.setItem(AUTH_KEY,JSON.stringify({...tokens,access:null}));
+    return graph(path,options,false);
+  }
+  return response;
+}
+async function graphError(response) {
+  const data=await response.json().catch(()=>({}));
+  const error=new Error(data.error?.message||'OneDrive answered with error '+response.status+'.');
+  error.status=response.status;
+  return error;
+}
+const filePath=()=>String(CONFIG.FILE_PATH||'').split('/').filter(Boolean).map(enc).join('/');
+async function remoteItem() {
+  if (base?.itemId) {
+    const response=await graph('/me/drive/items/'+enc(base.itemId));
+    if (response.ok) return response.json();
+    if (response.status!==404) throw await graphError(response);
+  }
+  const response=await graph('/me/drive/root:/'+filePath());
+  if (response.ok) return response.json();
+  if (response.status!==404) throw await graphError(response);
+  // No workbook yet: make an empty one (OneDrive creates the folder too).
+  const created=await graph('/me/drive/root:/'+filePath()+':/content?@microsoft.graph.conflictBehavior=fail',
+    {method:'PUT',headers:{'Content-Type':excelType},body:PIXlsx.write({connections:[],bills:[],plans:[]})});
+  if (!created.ok && created.status!==409) throw await graphError(created);
+  const again=await graph('/me/drive/root:/'+filePath());
+  if (!again.ok) throw await graphError(again);
+  return again.json();
+}
+async function download(item) {
+  const url=item['@microsoft.graph.downloadUrl'];
+  const response=url?await net(url):await graph('/me/drive/items/'+enc(item.id)+'/content');
+  if (!response.ok) throw await graphError(response);
+  return response.arrayBuffer();
+}
+let backupWarning='';
+async function dailyBackup(item) {
+  const day=today();
+  const folder=item.parentReference?.id;
+  if (base.backupDay===day || !folder || !CONFIG.BACKUP_FOLDER) return;
+  try {
+    const created=await graph('/me/drive/items/'+enc(folder)+'/children',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:CONFIG.BACKUP_FOLDER,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});
+    if (!created.ok && created.status!==409) throw await graphError(created);
+    const name=base.name.replace(/\.xlsx$/i,'')+' - Backup '+day+'.xlsx';
+    const saved=await graph('/me/drive/items/'+enc(folder)+':/'+enc(CONFIG.BACKUP_FOLDER)+'/'+enc(name)+':/content?@microsoft.graph.conflictBehavior=fail',
+      {method:'PUT',headers:{'Content-Type':excelType},body:base.bytes});
+    if (!saved.ok && saved.status!==409) throw await graphError(saved);
+    base.backupDay=day;
+    backupWarning='';
+  } catch(error) {
+    if (error instanceof Offline || error instanceof SignInNeeded) throw error;
+    backupWarning=' Today’s backup copy could not be made: '+error.message;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sync: get the latest copy, apply this device's changes, save with a check
+// that nobody else saved in between (If-Match), and repeat if they did.
+// ---------------------------------------------------------------------------
+let syncing=false, syncAgain=false, syncTimer=0, lastSync=0;
+let needsSignIn=true, offline=false, syncProblem='';
+function scheduleSync(delay=0) {clearTimeout(syncTimer);syncTimer=setTimeout(sync,delay);}
+async function sync() {
+  if (!CONFIG.CLIENT_ID || needsSignIn) {showSyncState();return;}
+  if (syncing) {syncAgain=true;return;}
+  syncing=true;syncAgain=false;
+  showSyncState();
+  const skipped=[];
+  let saved=false, refreshed=false, opened=false;
+  try {
+    let unconfirmed=await store('readonly','unconfirmed').catch(()=>null);
+    for (let attempt=0;;attempt++) {
+      const item=await remoteItem();
+      offline=false;
+      if (unconfirmed && base && item.id===base.itemId && item.cTag===base.cTag) {
+        unconfirmed=null;
+        await store('readwrite','unconfirmed',undefined).catch(()=>{});
+      }
+      if (!base || item.id!==base.itemId || item.cTag!==base.cTag) {
+        if (!base) status('Opening '+item.name+' from OneDrive…');
+        const bytes=await download(item);
+        if (unconfirmed) {
+          // OneDrive's copy is exactly what this device uploaded: those changes are already in it.
+          if (await fingerprint(bytes)===unconfirmed.hash) {pending=pending.slice(unconfirmed.count);saved=true;await savePending();}
+          unconfirmed=null;
+          await store('readwrite','unconfirmed',undefined).catch(()=>{});
+        }
+        await withRebuildLock(async()=>{
+          const previous=base;
+          opened=!previous;refreshed=Boolean(previous);
+          base={itemId:item.id,name:item.name,eTag:item.eTag,cTag:item.cTag,webUrl:item.webUrl,bytes,backupDay:previous?.backupDay};
+          try {
+            const result=await rebuild(bytes,pending);
+            pending=result.kept;
+            skipped.push(...result.skipped);
+          } catch(error) {base=previous;throw error;}
+          await store('readwrite','base',base);
+          await savePending();
+        });
+      } else if (item.eTag!==base.eTag || item.webUrl!==base.webUrl) {
+        base.eTag=item.eTag;base.webUrl=item.webUrl;
+        await store('readwrite','base',base);
+      }
+      if (!pending.length) break;
+      status('Saving to OneDrive…');
+      let bytes, count;
+      await withRebuildLock(async()=>{bytes=exportWorkbook();count=pending.length;});
+      await dailyBackup(item);
+      unconfirmed={hash:await fingerprint(bytes),count};
+      await store('readwrite','unconfirmed',unconfirmed).catch(()=>{});
+      const response=await graph('/me/drive/items/'+enc(base.itemId)+'/content',
+        {method:'PUT',headers:{'If-Match':base.eTag,'Content-Type':excelType},body:bytes});
+      if (!response.ok) {unconfirmed=null;await store('readwrite','unconfirmed',undefined).catch(()=>{});}
+      if (response.status===412 && attempt<4) continue;   // another device saved first: get its copy and try again
+      if (!response.ok) throw await graphError(response);
+      const result=await response.json();
+      base={...base,eTag:result.eTag,cTag:result.cTag,bytes:bytes.buffer};
+      pending=pending.slice(count);
+      saved=true;
+      await store('readwrite','base',base);
+      await savePending();
+      unconfirmed=null;
+      await store('readwrite','unconfirmed',undefined).catch(()=>{});
+      if (!pending.length) break;
+    }
+    render();
+    syncProblem='';
+    const tabs=db?.otherTabs?.length?' Note: the tab'+(db.otherTabs.length>1?'s ':' ')+db.otherTabs.map(t=>'“'+t+'”').join(', ')+' in the Excel file '+(db.otherTabs.length>1?'are':'is')+' not kept when the app saves. Keep other notes in a separate file.':'';
+    const time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    if (skipped.length) status('Synced. Not applied, because it was changed or removed on another device: '+skipped.join('; ')+'.'+tabs);
+    else if (opened) status('Opened '+base.name+' from OneDrive.'+backupWarning+tabs);
+    else if (saved) status('Saved to OneDrive at '+time+'.'+backupWarning+tabs);
+    else if (refreshed) status('Updated with changes from another device at '+time+'.'+tabs);
+    else if (/^(Saving|Opening|Connecting)/.test(get('status').textContent)) status(tabs.trim());
+  } catch(error) {
+    if (error instanceof SignInNeeded) {needsSignIn=true;status(error.message+(pending.length?' Your changes are kept on this device.':''));render();}
+    else if (error instanceof Offline) {
+      offline=true;
+      status(pending.length?'Offline. Your changes are kept on this device and will be saved to OneDrive when you are back online.'
+        :base?'Offline. Showing the copy kept on this device.':'Offline. Connect to the internet to open the workbook the first time.');
+    } else if (error.status===423) {
+      syncProblem='locked';
+      status('OneDrive says the Excel file is locked, probably because it is open in Excel. Close it there; the app will try again.');
+    } else {
+      syncProblem=error.message;
+      status('Could not sync with OneDrive. '+error.message+(pending.length?' Your changes are kept on this device.':''));
+    }
+  } finally {
+    syncing=false;
+    lastSync=Date.now();
+    showSyncState();
+    if (syncAgain) scheduleSync(500);
+  }
+}
+function showSyncState() {
+  const badge=get('fileState');
+  const count=pending.length;
+  const waiting=count+' change'+(count===1?'':'s');
+  let state='', text='';
+  if (!CONFIG.CLIENT_ID) [state,text]=['error','Setup needed'];
+  else if (syncing) [state,text]=['saving','Syncing…'];
+  else if (needsSignIn) [state,text]=['signin',count?waiting+' not synced':'Not signed in'];
+  else if (offline) [state,text]=['offline','Offline'+(count?' · '+waiting+' waiting':'')];
+  else if (syncProblem) [state,text]=['error',count?waiting+' not synced':'Sync problem'];
+  else if (count) [state,text]=['pending',waiting+' not synced'];
+  else if (base) [state,text]=['updated',matchMedia('(max-width:520px)').matches?'Saved':'Saved to OneDrive'];
+  badge.dataset.state=state;
+  badge.hidden=!state;
+  badge.textContent=text;
+  badge.title=base?.name??'';
+  get('syncNow').hidden=syncing||needsSignIn||!CONFIG.CLIENT_ID||!(count||offline||syncProblem);
+  get('signIn').hidden=!needsSignIn||!CONFIG.CLIENT_ID||!db;
+  get('signOut').hidden=needsSignIn||!CONFIG.CLIENT_ID;
+}
+get('syncNow').onclick=()=>sync();
+get('signIn').onclick=()=>actions.signIn();
+get('signOut').onclick=async()=>{
+  const count=pending.length;
+  if (count && !confirm(count+' change'+(count===1?' has':'s have')+' not reached OneDrive yet. They stay on this device and are saved after you sign in again. Sign out?')) return;
+  localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(ACCOUNT_KEY);
+  needsSignIn=true;
+  if (!count) {
+    await store('readwrite','base',undefined).catch(()=>{});
+    base=null;db=null;
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  }
+  render();
+  showSyncState();
+  status(count?'Signed out. Your unsynced changes are kept on this device.':'Signed out. The workbook copy was removed from this device.');
+};
+addEventListener('online',()=>{offline=false;scheduleSync(0);});
+addEventListener('offline',()=>{offline=true;showSyncState();});
+document.addEventListener('visibilitychange',()=>{if (document.visibilityState==='visible' && Date.now()-lastSync>30000) scheduleSync(0);});
+setInterval(()=>{
+  if (document.visibilityState!=='visible'||syncing||needsSignIn) return;
+  if (pending.length||Date.now()-lastSync>5*60000) sync();
+},30000);
+// The reminders depend on today's date: draw them again when the day changes.
+let shownDay=today();
+setInterval(()=>{if (today()!==shownDay) {shownDay=today();if (db) {keepScroll=true;render();}}},60000);
+
+async function start() {
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  parseRoute();
+  if (!CONFIG.CLIENT_ID) {showSyncState();status('');render();return;}
+  let signInMessage='';
+  try {await finishSignIn();} catch(error) {signInMessage=error.message;}
+  parseRoute();
+  if (!signInMessage && await renewSignInSilently()) {status('Renewing your Microsoft sign-in…');return;}
+  needsSignIn=!localStorage.getItem(AUTH_KEY);
+  try {
+    base=await store('readonly','base')??null;
+    pending=await store('readonly','pending')??[];
+  } catch {}
+  if (base) {
+    try {
+      const result=await withRebuildLock(()=>rebuild(base.bytes,pending));
+      pending=result.kept;
+      status(result.skipped.length?'Some changes kept on this device could not be applied: '+result.skipped.join('; ')+'.'
+        :pending.length?'Opened the copy kept on this device with '+pending.length+' unsynced change'+(pending.length===1?'':'s')+'.':'');
+    } catch(error) {base=null;status('The copy kept on this device could not be opened. '+error.message);}
+  } else status(needsSignIn?'':'Connecting to OneDrive…');
+  if (signInMessage) status(signInMessage);
+  render();
+  showSyncState();
+  if (!needsSignIn) sync();
+}
+start();
+</script>
+</html>
