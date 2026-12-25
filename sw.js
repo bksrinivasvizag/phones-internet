@@ -1,7 +1,7 @@
 // Keeps the app's own files on the device so it opens without internet.
 // Always tries the network first, so a new version is picked up when online.
 // Workbook data is not handled here; the app keeps it in IndexedDB.
-const CACHE = 'phones-internet-v4';
+const CACHE = 'phones-internet-v5';
 const FILES = ['./', 'index.html', 'config.js', 'xlsx.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 

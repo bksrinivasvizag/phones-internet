@@ -79,17 +79,18 @@ Then tick who may open it under **Admin → Access**.
 
 You can open and edit `Phones and Internet.xlsx` in Excel too. The app reads it at the next sync.
 
-- Three tabs: **Connections**, **Monthly bills** and **Plan payments**. Keep their names.
-- After them, each broadband connection has a tab of its own (for example `ACT Fiber`) with its details and
-  payments, oldest first so the latest is the last row. The app fills these in again at every save, so make changes in the three tabs above or in the app;
-  anything typed on a connection's own tab is lost.
-- A tab you hide in Excel (other than **Connections**) stays hidden when the app saves. To see it again,
-  right-click any tab and choose **Unhide**. Don't delete **Plan payments**: the payments are kept there.
+- **Connections** and **Monthly bills**, then one tab for each broadband connection (for example `ACT Fiber`).
+  Keep their names.
+- **A connection's own tab is where its details and payments are kept.** Type a new payment in the first empty
+  row under the last one; change or delete rows there too. Payments are listed oldest first. For these connections
+  the row on **Connections** is only a copy, so change their details on their own tab.
+- **Plan payments** is not offered in Excel once every payment is on a connection's tab. It stays in the file as a
+  spare copy and isn't read for those connections.
+- A tab you hide in Excel (other than **Connections**) stays hidden when the app saves.
 - Row 1 holds the column names. The app finds columns by name, so you can move them. Columns you add are kept.
 - **How it is paid** is one of: `Corporate bill`, `Own monthly bill`, `Prepaid`, `Plan`.
 - **Status** is `Active` or `Closed`.
-- **Plan payments → Connection** must match the connection's *Connection name* (for example `ACT Fiber`),
-  or its number.
+- On a connection's tab, keep the headings (**Details**, **Plan payments**) and the column names under them.
 - **Monthly bills → Bill** groups the bills, for example `Airtel corporate plan`. A connection with its own monthly
   bill uses its connection name or number here.
 - Dates can be typed as `15/12/2026` (day first) or as Excel dates. A month can be `Jan 2027`.

@@ -3,7 +3,8 @@
 // tab holds the column names; the app finds columns by name, so columns can be
 // moved in Excel. Columns the app doesn't know are kept as they are.
 // The last column, ID, is hidden in Excel: the app uses it to find a row again.
-// After those three comes one tab for each broadband connection, made again at every save.
+// After those three comes a tab for each broadband connection. A connection's details and
+// payments are read from its own tab, which is where they are typed in Excel.
 // Works in the browser (reading and writing) and in Node (writing only).
 (function () {
   'use strict';
@@ -50,7 +51,8 @@
     ]},
   ];
   const ID = 'ID';
-  const GENERATED = 'Filled in by the Phones & Internet app.';
+  const TAB_MARK = 'Phones & Internet connection tab.';
+  const OLD_MARK = 'Filled in by the Phones & Internet app.'; // tabs that were only copies
   const mainNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const relNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const utf8 = new TextEncoder();
@@ -199,6 +201,7 @@
       deep(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [];
     const result = {extra: {}, otherTabs: [], hiddenTabs: []};
     for (const schema of SHEETS) { result[schema.key] = []; result.extra[schema.key] = []; }
+    const connectionTabs = [];
     for (const sheet of deep(book, 'sheet')) {
       const name = sheet.getAttribute('name');
       // Remembered so that a tab hidden in Excel is still hidden after the app saves.
@@ -209,15 +212,82 @@
       const target = rel?.getAttribute('Target') || '';
       const path = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
       const text = rel ? await part(parts, path) : null;
+      const doc = text ? parseXml(text) : null;
       if (!schema) {
-        // Connection tabs are made again at every save, so they are not read back.
-        if (!text || !firstCell(parseXml(text), strings).startsWith(GENERATED)) result.otherTabs.push(name);
+        const mark = doc ? firstCell(doc, strings) : '';
+        if (mark.startsWith(TAB_MARK) || mark.startsWith(OLD_MARK))
+          connectionTabs.push({name, old: mark.startsWith(OLD_MARK), rows: readRows(doc, strings)});
+        else result.otherTabs.push(name);
         continue;
       }
-      if (!text) continue;
-      readSheet(parseXml(text), schema, strings, epoch, result);
+      if (doc) readTable(readRows(doc, strings), schema, epoch, result[schema.key], result.extra[schema.key]);
     }
+    // After the three main tabs, so that what a connection's own tab says wins.
+    const done = new Set();
+    for (const tab of connectionTabs) if (!applyTab(tab, epoch, result, done)) result.otherTabs.push(tab.name);
     return result;
+  }
+
+  // A connection's own tab is where its details and payments are kept. The copies of them
+  // in the main tabs are there for older versions of the app, and are replaced here.
+  function applyTab(tab, epoch, result, done) {
+    const sections = {};
+    let current = null, id = '';
+    for (const row of tab.rows) {
+      const first = norm(row.values.get(0));
+      if (first === 'connection id') { id = String(row.values.get(1) ?? '').trim(); continue; }
+      const alone = [...row.values.values()].filter(value => String(value).trim()).length === 1;
+      if (alone && ['details', 'monthly bills', 'plan payments'].includes(first)) current = sections[first] = [];
+      else current?.push(row);
+    }
+    const details = (sections.details || [])
+      .map(row => [String(row.values.get(0) ?? '').trim(), row.values.get(1) ?? '']).filter(([label]) => label);
+    const columnFor = label => SHEETS[0].columns.find(([key, title]) => norm(title) === norm(label) || norm(key) === norm(label));
+    const named = norm(details.find(([label]) => columnFor(label)?.[0] === 'title')?.[1]);
+    const connection = (id && result.connections.find(c => c.id === id))
+      || result.connections.find(c => norm(tabName(labelOf(c), new Set())) === norm(tab.name))
+      || (named ? result.connections.find(c => norm(c.title) === named) : undefined);
+    if (!connection || done.has(connection)) return false;
+    done.add(connection);
+
+    // Found before the details are applied: the tab may rename the connection.
+    const tables = SHEETS.slice(1).map(schema => {
+      const field = schema.key === 'plans' ? 'connection' : 'bill';
+      return {schema, field, date: schema.key === 'plans' ? 'paid' : 'month',
+        copies: result[schema.key].filter(record => ownerOf(result.connections, record[field]) === connection)};
+    });
+
+    for (const [label, raw] of details) {
+      // On a tab written by the earlier version the details were only copies: a blank there means nothing.
+      if (tab.old && !String(raw).trim()) continue;
+      const column = columnFor(label);
+      if (column) connection[column[0]] = convert(raw, column[2], epoch);
+      else if (norm(label) !== norm(ID)) {
+        if (!result.extra.connections.includes(label)) result.extra.connections.push(label);
+        if (raw === '') delete connection.extra[label]; else connection.extra[label] = raw;
+      }
+    }
+
+    for (const {schema, field, date, copies} of tables) {
+      const rows = (sections[norm(schema.name)] || []).filter(row => row.values.get(0) !== 'Nothing entered yet.');
+      const heading = norm(schema.columns.find(([key]) => key === date)[1]);
+      // Without its column names the table can't be trusted, so the copies are kept.
+      if (!rows.length || ![...rows[0].values.values()].some(value => norm(value) === heading)) continue;
+      const mine = [];
+      readTable(rows, schema, epoch, mine, result.extra[schema.key]);
+      for (const record of mine) record[field] = labelOf(connection);
+      let kept = [];
+      if (tab.old) {
+        // Rows of the earlier version had no ID: pair them with their copies, and lose neither.
+        kept = [...copies];
+        for (const record of mine) {
+          const at = kept.findIndex(copy => copy[date] === record[date] && copy.amount === record.amount);
+          if (at >= 0) record.id = kept.splice(at, 1)[0].id;
+        }
+      }
+      result[schema.key] = [...result[schema.key].filter(record => !copies.includes(record)), ...kept, ...mine];
+    }
+    return true;
   }
 
   function firstCell(doc, strings) {
@@ -228,14 +298,14 @@
     return deep(first, type === 'inlineStr' ? 't' : 'v').map(node => node.textContent).join('');
   }
 
-  function readSheet(doc, schema, strings, epoch, result) {
+  // The rows that have something in them, each as {number, values: column index -> value}.
+  function readRows(doc, strings) {
     const data = deep(doc, 'sheetData')[0];
-    if (!data) return;
-    let fields = null; // column index -> field key, or {extra: header}
-    const out = result[schema.key];
-    let rowNumber = 0;
+    if (!data) return [];
+    const rows = [];
+    let number = 0;
     for (const row of kids(data, 'row')) {
-      rowNumber = Number(row.getAttribute('r')) || rowNumber + 1;
+      number = Number(row.getAttribute('r')) || number + 1;
       const values = new Map();
       let col = -1;
       for (const cell of kids(row, 'c')) {
@@ -255,45 +325,49 @@
         if (f && /^\s*HYPERLINK\(/i.test(f)) value = hyperlinkTarget(f) || value;
         values.set(col, value);
       }
-      if (!fields) {
-        if (![...values.values()].some(value => String(value).trim())) continue;
-        fields = new Map();
-        for (const [index, header] of values) {
-          const label = String(header).trim();
-          if (!label) continue;
-          if (norm(label) === norm(ID)) { fields.set(index, 'id'); continue; }
-          const column = schema.columns.find(([key, title]) => norm(title) === norm(label) || norm(key) === norm(label));
-          if (column && ![...fields.values()].includes(column[0])) fields.set(index, column[0]);
-          else {
-            fields.set(index, {extra: label});
-            if (!result.extra[schema.key].includes(label)) result.extra[schema.key].push(label);
-          }
-        }
-        continue;
+      if ([...values.values()].some(value => String(value).trim())) rows.push({number, values});
+    }
+    return rows;
+  }
+
+  // A cell's value as the kind of thing its column holds.
+  function convert(value, type, epoch) {
+    if (typeof value === 'string') value = value.replace(/\r\n/g, '\n');
+    if (type === 'date' || type === 'month') {
+      value = typeof value === 'number' ? isoFromSerial(value, epoch) : isoFromText(value);
+      return type === 'month' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.slice(0, 8) + '01' : value;
+    }
+    if (type !== 'number' && type !== 'money') return String(value);
+    if (typeof value === 'string') {
+      const cleaned = value.replace(/[₹,\s]|rs\.?/gi, '');
+      value = cleaned === '' ? null : (Number.isFinite(Number(cleaned)) ? Number(cleaned) : value);
+    }
+    return value === '' ? null : value;
+  }
+
+  // The first row names the columns; each row under it is a record.
+  function readTable(rows, schema, epoch, out, extras) {
+    const fields = new Map(); // column index -> field key, or {extra: header}
+    for (const [index, header] of rows[0]?.values || []) {
+      const label = String(header).trim();
+      if (!label) continue;
+      if (norm(label) === norm(ID)) { fields.set(index, 'id'); continue; }
+      const column = schema.columns.find(([key, title]) => norm(title) === norm(label) || norm(key) === norm(label));
+      if (column && ![...fields.values()].includes(column[0])) fields.set(index, column[0]);
+      else {
+        fields.set(index, {extra: label});
+        if (!extras.includes(label)) extras.push(label);
       }
-      const record = {row: rowNumber, extra: {}};
+    }
+    for (const {number, values} of rows.slice(1)) {
+      const record = {row: number, extra: {}};
       let any = false;
       for (const [index, field] of fields) {
-        let value = values.get(index);
-        if (value === undefined || value === null) value = '';
-        if (typeof value === 'string') value = value.replace(/\r\n/g, '\n');
+        const value = values.get(index) ?? '';
         if (String(value).trim() !== '' && field !== 'id') any = true;
         if (typeof field === 'object') { if (value !== '') record.extra[field.extra] = value; continue; }
         if (field === 'id') { record.id = String(value).trim(); continue; }
-        const type = schema.columns.find(([key]) => key === field)[2];
-        if (type === 'date') value = typeof value === 'number' ? isoFromSerial(value, epoch) : isoFromText(value);
-        else if (type === 'month') {
-          value = typeof value === 'number' ? isoFromSerial(value, epoch) : isoFromText(value);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(value)) value = value.slice(0, 8) + '01';
-        }
-        else if (type === 'number' || type === 'money') {
-          if (typeof value === 'string') {
-            const cleaned = value.replace(/[₹,\s]|rs\.?/gi, '');
-            value = cleaned === '' ? null : (Number.isFinite(Number(cleaned)) ? Number(cleaned) : value);
-          }
-          if (value === '') value = null;
-        } else value = String(value);
-        record[field] = value;
+        record[field] = convert(value, schema.columns.find(([key]) => key === field)[2], epoch);
       }
       if (any) out.push(record);
     }
@@ -359,9 +433,10 @@
   }
 
   // ---------------------------------------------------------------- connection tabs
-  // Each broadband connection also gets a tab of its own: its details and its payments,
-  // taken from the three tabs above. Its first cell starts with GENERATED.
-  const hasOwnTab = c => !['', 'mobile'].includes(norm(c.type));
+  // Broadband connections, and any connection with plan payments, have a tab of their own
+  // for their details and payments. Its first cell starts with TAB_MARK.
+  const hasOwnTab = (c, data) => !['', 'mobile'].includes(norm(c.type)) || norm(c.billing) === 'plan'
+    || (data.plans || []).some(p => ownerOf(data.connections, p.connection) === c);
   const labelOf = c => String(c.title || c.number || c.provider || '').trim() || 'Connection';
   // The connection a payment or bill names, by connection name or number.
   const ownerOf = (connections, text) => !norm(text) ? undefined : connections.find(c =>
@@ -377,43 +452,53 @@
   }
 
   function connectionXml(connection, data) {
-    const rows = [];
-    let r = 0;
-    const row = cells => { r++; rows.push(`<row r="${r}">${cells ? cells(r) : ''}</row>`); };
-    const line = (text, style) => row(n => textCell('A' + n, text, style));
-    const leftAligned = xml => xml.replace(` s="${STYLE.date}"`, ` s="${STYLE.dateLeft}"`)
-      .replace(` s="${STYLE.money}"`, ` s="${STYLE.moneyLeft}"`);
     const mine = record => ownerOf(data.connections, record) === connection;
     const [details, bills, plans] = SHEETS;
-
-    line(GENERATED + ' Change things in the app, or in the Connections, Monthly bills and Plan payments tabs.');
-    line('Anything typed on this tab is replaced at the next save.');
-    row();
-    line('Details', STYLE.title);
-    const fields = [...details.columns.map(([key, title, type]) => [title, type, connection[key]]),
-      ...(data.extra?.connections || []).map(title => [title, 'extra', connection.extra?.[title]])];
-    for (const [title, type, value] of fields) row(n => textCell('A' + n, title) + leftAligned(cell('B' + n, type, value)));
-
-    const table = (schema, skip, records) => {
-      const columns = [...schema.columns.filter(([key]) => key !== skip),
-        ...(data.extra?.[schema.key] || []).map(title => [null, title, 'extra'])];
-      row();
-      line(schema.name, STYLE.title);
-      row(n => columns.map(([, title], i) => textCell(letter(i) + n, title, STYLE.header)).join(''));
-      for (const record of records) row(n => columns.map(([key, title, type], i) =>
-        cell(letter(i) + n, type, key ? record[key] : record.extra?.[title])).join(''));
-      if (!records.length) line('Nothing entered yet.');
-    };
-    // Oldest first, so the latest payment is the last row.
+    // Oldest first, so the latest payment is the last row and the next is typed under it.
     const oldest = field => (a, b) => String(a[field] || '').localeCompare(String(b[field] || ''));
     const paidPlans = (data.plans || []).filter(p => mine(p.connection)).sort(oldest('paid'));
     const paidBills = (data.bills || []).filter(b => mine(b.bill)).sort(oldest('month'));
     const monthly = norm(connection.billing) === 'own monthly bill';
-    if (paidPlans.length || !monthly) table(plans, 'connection', paidPlans);
-    if (paidBills.length || monthly) table(bills, 'bill', paidBills);
+    const tables = [
+      (paidPlans.length || !monthly) && {schema: plans, skip: 'connection', records: paidPlans},
+      (paidBills.length || monthly) && {schema: bills, skip: 'bill', records: paidBills},
+    ].filter(Boolean).map(table => ({...table, columns: [...table.schema.columns.filter(([key]) => key !== table.skip),
+      ...(data.extra?.[table.schema.key] || []).map(title => [null, title, 'extra'])]}));
+    const idColumn = Math.max(...tables.map(table => table.columns.length)); // hidden, past every table
 
-    const cols = [18, 14, 28, 10, 13, 13, 12, 30].map((width, i) =>
-      `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('');
+    const rows = [];
+    let r = 0;
+    const row = (cells, hidden) => { r++; rows.push(`<row r="${r}"${hidden ? ' hidden="1"' : ''}>${cells ? cells(r) : ''}</row>`); };
+    const line = (text, style) => row(n => textCell('A' + n, text, style));
+    // An empty cell that already has its format, so what is typed in it looks like the rest.
+    const blankCell = (ref, type) => ['date', 'money', 'month'].includes(type) ? `<c r="${ref}" s="${STYLE[type]}"/>` : '';
+    const leftAligned = xml => xml.replace(` s="${STYLE.date}"`, ` s="${STYLE.dateLeft}"`)
+      .replace(` s="${STYLE.money}"`, ` s="${STYLE.moneyLeft}"`);
+
+    line(TAB_MARK + ' Type a new payment in the first empty row under the last one.');
+    row(n => textCell('A' + n, 'Connection ID') + textCell('B' + n, connection.id || ''), true);
+    row();
+    line('Details', STYLE.title);
+    const fields = [...details.columns.map(([key, title, type]) => [title, type, connection[key]]),
+      ...(data.extra?.connections || []).map(title => [title, 'extra', connection.extra?.[title]])];
+    for (const [title, type, value] of fields)
+      row(n => textCell('A' + n, title) + leftAligned(cell('B' + n, type, value) || blankCell('B' + n, type)));
+
+    for (const {schema, columns, records} of tables) {
+      row();
+      line(schema.name, STYLE.title);
+      row(n => columns.map(([, title], i) => textCell(letter(i) + n, title, STYLE.header)).join('')
+        + textCell(letter(idColumn) + n, ID, STYLE.header));
+      for (const record of records) row(n => columns.map(([key, title, type], i) =>
+        cell(letter(i) + n, type, key ? record[key] : record.extra?.[title])).join('')
+        + textCell(letter(idColumn) + n, record.id || ''));
+      for (let spare = 0; spare < 10; spare++)
+        row(n => columns.map(([, , type], i) => blankCell(letter(i) + n, type)).join(''));
+    }
+
+    const widths = [18, 14, 28, 10, 13, 13, 12, 30];
+    const cols = Array.from({length: idColumn + 1}, (_, i) =>
+      `<col min="${i + 1}" max="${i + 1}" width="${widths[i] || 16}" customWidth="1"${i === idColumn ? ' hidden="1"' : ''}/>`).join('');
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="${mainNS}" xmlns:r="${relNS}"><sheetViews><sheetView workbookViewId="0"/></sheetViews>` +
       `<sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows.join('')}</sheetData>` +
@@ -424,8 +509,14 @@
   function write(data) {
     const files = [];
     const used = new Set([...SHEETS.map(s => norm(s.name)), 'history']); // "History" is reserved by Excel
-    const tabs = (data.connections || []).filter(hasOwnTab)
-      .map(c => ({name: tabName(labelOf(c), used), xml: connectionXml(c, data)}));
+    const own = (data.connections || []).filter(c => hasOwnTab(c, data));
+    const tabs = own.map(c => ({name: tabName(labelOf(c), used), xml: connectionXml(c, data)}));
+    // With every plan payment on a connection's own tab, the Plan payments tab is only a spare
+    // copy for older versions of the app, so it is kept where Excel doesn't offer it.
+    const spare = own.length > 0 && (data.plans || []).every(p => own.includes(ownerOf(data.connections, p.connection)));
+    // The first tab is the one Excel opens on, so it is never hidden.
+    const state = (name, i) => !i ? '' : spare && SHEETS[i]?.key === 'plans' ? 'veryHidden'
+      : data.hiddenTabs?.includes(norm(name)) ? 'hidden' : '';
     const sheetFiles = [...SHEETS.map(schema => sheetXml(schema, data[schema.key] || [], data.extra?.[schema.key] || [])),
       ...tabs.map(tab => tab.xml)].map((xml, index) => ['xl/worksheets/sheet' + (index + 1) + '.xml', xml]);
     const names = [...SHEETS, ...tabs].map(s => s.name);
@@ -437,8 +528,7 @@
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`]);
     files.push(['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="${mainNS}" xmlns:r="${relNS}"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${
-      // The first tab is the one Excel opens on, so it is never hidden.
-      names.map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}"${i && data.hiddenTabs?.includes(norm(name)) ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>`).join('')
+      names.map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}"${state(name, i) ? ` state="${state(name, i)}"` : ''} r:id="rId${i + 1}"/>`).join('')
     }</sheets><definedNames>${
       SHEETS.map((schema, i) => {
         const columns = schema.columns.length + (data.extra?.[schema.key]?.length || 0) + 1;
