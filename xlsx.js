@@ -197,10 +197,12 @@
     const sharedText = await part(parts, 'xl/sharedStrings.xml');
     const strings = sharedText ? deep(parseXml(sharedText), 'si').map(si =>
       deep(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [];
-    const result = {extra: {}, otherTabs: []};
+    const result = {extra: {}, otherTabs: [], hiddenTabs: []};
     for (const schema of SHEETS) { result[schema.key] = []; result.extra[schema.key] = []; }
     for (const sheet of deep(book, 'sheet')) {
       const name = sheet.getAttribute('name');
+      // Remembered so that a tab hidden in Excel is still hidden after the app saves.
+      if ((sheet.getAttribute('state') || 'visible') !== 'visible') result.hiddenTabs.push(norm(name));
       const schema = SHEETS.find(s => norm(s.name) === norm(name));
       const rid = sheet.getAttributeNS(relNS, 'id') || sheet.getAttribute('r:id');
       const rel = deep(rels, 'Relationship').find(r => r.getAttribute('Id') === rid);
@@ -384,7 +386,7 @@
     const mine = record => ownerOf(data.connections, record) === connection;
     const [details, bills, plans] = SHEETS;
 
-    line(GENERATED + ' Change things in the app or in the first three tabs.');
+    line(GENERATED + ' Change things in the app, or in the Connections, Monthly bills and Plan payments tabs.');
     line('Anything typed on this tab is replaced at the next save.');
     row();
     line('Details', STYLE.title);
@@ -435,7 +437,8 @@
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`]);
     files.push(['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="${mainNS}" xmlns:r="${relNS}"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${
-      names.map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')
+      // The first tab is the one Excel opens on, so it is never hidden.
+      names.map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}"${i && data.hiddenTabs?.includes(norm(name)) ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>`).join('')
     }</sheets><definedNames>${
       SHEETS.map((schema, i) => {
         const columns = schema.columns.length + (data.extra?.[schema.key]?.length || 0) + 1;
