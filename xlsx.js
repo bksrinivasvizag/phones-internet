@@ -306,14 +306,15 @@
     let number = 0;
     for (const row of kids(data, 'row')) {
       number = Number(row.getAttribute('r')) || number + 1;
-      const values = new Map();
+      const values = new Map(), formulas = new Set();
       let col = -1;
       for (const cell of kids(row, 'c')) {
         const ref = cell.getAttribute('r');
         col = ref ? columnNumber(ref) : col + 1;
         const type = cell.getAttribute('t');
         const v = kid(cell, 'v')?.textContent ?? '';
-        const f = kid(cell, 'f')?.textContent ?? '';
+        const formula = kid(cell, 'f'); // may be empty: Excel writes a repeated formula only once
+        const f = formula?.textContent ?? '';
         let value;
         if (type === 's') value = strings[Number(v)] ?? '';
         else if (type === 'inlineStr') value = deep(cell, 't').map(t => t.textContent).join('');
@@ -323,9 +324,10 @@
         else value = v === '' ? '' : (Number.isFinite(Number(v)) ? Number(v) : v);
         if ((value === '' || value === null) && f) value = hyperlinkTarget(f);
         if (f && /^\s*HYPERLINK\(/i.test(f)) value = hyperlinkTarget(f) || value;
-        values.set(col, value);
+        if (formula) formulas.add(col);
+        values.set(col, formula && type === 'e' ? '' : value);
       }
-      if ([...values.values()].some(value => String(value).trim())) rows.push({number, values});
+      if ([...values.values()].some(value => String(value).trim())) rows.push({number, values, formulas});
     }
     return rows;
   }
@@ -359,18 +361,39 @@
         if (!extras.includes(label)) extras.push(label);
       }
     }
-    for (const {number, values} of rows.slice(1)) {
+    for (const {number, values, formulas} of rows.slice(1)) {
       const record = {row: number, extra: {}};
+      const computed = new Set(); // fields whose cell holds a formula
       let any = false;
       for (const [index, field] of fields) {
         const value = values.get(index) ?? '';
         if (String(value).trim() !== '' && field !== 'id') any = true;
         if (typeof field === 'object') { if (value !== '') record.extra[field.extra] = value; continue; }
         if (field === 'id') { record.id = String(value).trim(); continue; }
+        if (formulas.has(index)) computed.add(field);
         record[field] = convert(value, schema.columns.find(([key]) => key === field)[2], epoch);
       }
-      if (any) out.push(record);
+      if (!any) continue;
+      if (schema.key === 'plans') linkDates(record, computed);
+      out.push(record);
     }
+  }
+
+  // ---------------------------------------------------------------- plan periods
+  const shiftDays = (iso, days) => new Date(Date.parse(iso + 'T00:00:00Z') + days * DAY).toISOString().slice(0, 10);
+  function shiftMonths(iso, count) { // 31 Jan + 1 month is the last day of February
+    const [year, month, day] = iso.split('-').map(Number);
+    const last = new Date(Date.UTC(year, month + count, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month - 1 + count, Math.min(day, last))).toISOString().slice(0, 10);
+  }
+  // Plan from and Plan to fill each other in from the number of months. In Excel's empty rows
+  // a formula suggests Plan from, so a Plan to typed there by hand takes over from it.
+  function linkDates(record, computed) {
+    const count = record.months, isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
+    if (!(Number.isInteger(count) && count > 0)) return;
+    if (isDay(record.to) && (!record.from || (computed.has('from') && !computed.has('to'))))
+      record.from = shiftMonths(shiftDays(record.to, 1), -count);
+    else if (isDay(record.from) && !record.to) record.to = shiftDays(shiftMonths(record.from, count), -1);
   }
 
   // ---------------------------------------------------------------- writing
@@ -410,6 +433,30 @@
     return textCell(ref, value, String(value).includes('\n') ? STYLE.wrap : 0);
   }
 
+  // ---------------------------------------------------------------- drop-downs
+  // What the drop-downs offer, in the app and in Excel. Anything else can still be typed.
+  const PLAN_CHOICES = ['1 month', '3 months', '6 months', '6+1', '1 Year', '12+2', '12+3'];
+  const PAID_BY = ['Online', 'UPI', 'Amazon Pay', 'Cheque', 'Cash'];
+  const BILL_PAID_BY = ['Online', 'UPI', 'Amazon Pay', 'Auto-debit', 'Cheque', 'Cash'];
+  // A typed plan worth offering again, such as "12+4" or "12+1 month" (not a tariff's long name).
+  const isShortPlan = text => /^(\d{1,2}\s*\+\s*\d{1,2}(\s*months?)?|\d{1,2} (months?|years?))$/i.test(String(text).trim());
+  // A way of paying worth offering again: a name, not a cheque number, a note or "on line payment".
+  const isPayMethod = text => { const t = String(text ?? '').trim(); return t.length <= 30 && !/\d|·/.test(t) && !/^on[\s-]?line\b/i.test(t); };
+
+  // An Excel list: commas separate the choices, and it holds at most 255 characters.
+  function choiceList(usual, used) {
+    const list = [...usual];
+    for (const item of used) {
+      const text = String(item ?? '').trim();
+      if (text && !/[,"]/.test(text) && !list.some(x => norm(x) === norm(text)) && [...list, text].join(',').length <= 255) list.push(text);
+    }
+    return list.join(',');
+  }
+  // lists: [[cell range, choices]]. Excel shows no error for something not on the list.
+  const dropDowns = lists => `<dataValidations count="${lists.length}">` + lists.map(([range, choices]) =>
+    `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" prompt="Pick from the list, or type your own." sqref="${range}">` +
+    `<formula1>${esc('"' + choices + '"')}</formula1></dataValidation>`).join('') + '</dataValidations>';
+
   function sheetXml(schema, records, extraHeaders) {
     const columns = [...schema.columns.map(([key, title, type, width]) => ({key, title, type, width})),
       ...extraHeaders.map(title => ({extra: title, title, type: 'extra', width: 16})),
@@ -425,11 +472,14 @@
     const cols = columns.map((c, i) =>
       `<col min="${i + 1}" max="${i + 1}" width="${c.width}" customWidth="1"${c.hidden ? ' hidden="1"' : ''}/>`).join('');
     const lastRow = Math.max(1, records.length + 1);
+    const paidBy = letter(columns.findIndex(c => c.key === 'paidBy'));
+    const lists = schema.key !== 'bills' ? '' : dropDowns([[`${paidBy}2:${paidBy}${lastRow + 20}`,
+      choiceList(BILL_PAID_BY, records.map(record => record.paidBy).filter(isPayMethod))]]);
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="${mainNS}" xmlns:r="${relNS}"><dimension ref="A1:${last}${lastRow}"/>` +
       `<sheetViews><sheetView workbookViewId="0"${schema === SHEETS[0] ? ' tabSelected="1"' : ''}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>` +
       `<sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows.join('')}</sheetData>` +
-      `<autoFilter ref="A1:${last}${lastRow}"/><pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+      `<autoFilter ref="A1:${last}${lastRow}"/>${lists}<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
   }
 
   // ---------------------------------------------------------------- connection tabs
@@ -484,16 +534,28 @@
     for (const [title, type, value] of fields)
       row(n => textCell('A' + n, title) + leftAligned(cell('B' + n, type, value) || blankCell('B' + n, type)));
 
+    const lists = [];
     for (const {schema, columns, records} of tables) {
       row();
       line(schema.name, STYLE.title);
       row(n => columns.map(([, title], i) => textCell(letter(i) + n, title, STYLE.header)).join('')
         + textCell(letter(idColumn) + n, ID, STYLE.header));
+      const first = r + 1;
       for (const record of records) row(n => columns.map(([key, title, type], i) =>
         cell(letter(i) + n, type, key ? record[key] : record.extra?.[title])).join('')
         + textCell(letter(idColumn) + n, record.id || ''));
-      for (let spare = 0; spare < 10; spare++)
-        row(n => columns.map(([, , type], i) => blankCell(letter(i) + n, type)).join(''));
+      const column = key => letter(columns.findIndex(c => c[0] === key));
+      const isPlans = schema.key === 'plans';
+      for (let spare = 0; spare < 10; spare++) row(n => {
+        const formulas = isPlans ? planFormulas(column, n) : {};
+        return columns.map(([key, , type], i) => formulas[key]
+          ? `<c r="${letter(i)}${n}" t="str"${STYLE[type] ? ` s="${STYLE[type]}"` : ''}><f>${esc(formulas[key])}</f><v></v></c>`
+          : blankCell(letter(i) + n, type)).join('');
+      });
+      const range = key => `${column(key)}${first}:${column(key)}${r}`;
+      if (isPlans) lists.push([range('plan'), choiceList(PLAN_CHOICES, (data.plans || []).map(p => p.plan).filter(p => isShortPlan(p ?? '')))]);
+      lists.push([range('paidBy'), choiceList(isPlans ? PAID_BY : BILL_PAID_BY,
+        [...(data.plans || []), ...(data.bills || [])].map(p => p.paidBy).filter(isPayMethod))]);
     }
 
     const widths = [18, 14, 28, 10, 13, 13, 12, 30];
@@ -502,7 +564,23 @@
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="${mainNS}" xmlns:r="${relNS}"><sheetViews><sheetView workbookViewId="0"/></sheetViews>` +
       `<sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows.join('')}</sheetData>` +
-      `<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+      `${dropDowns(lists)}<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+  }
+
+  // For an empty row n of a connection's tab: Excel works out the months from the plan,
+  // Plan from from the day paid (or the day after the plan above ends), and Plan to from those.
+  function planFormulas(column, n) {
+    const [paid, plan, months, from] = ['paid', 'plan', 'months', 'from'].map(key => column(key) + n);
+    const above = column('to') + (n - 1);
+    const count = text => `VALUE(TRIM(${text}))`;
+    const before = word => `LEFT(${plan},SEARCH("${word}",${plan})-1)`;
+    const extra = `SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(LOWER(MID(${plan},FIND("+",${plan})+1,20)),"months",""),"month",""),"m","")`;
+    return {
+      months: `IF(${plan}="","",IFERROR(IF(ISNUMBER(FIND("+",${plan})),${count(before('+'))}+${count(extra)},`
+        + `IF(ISNUMBER(SEARCH("year",${plan})),12*${count(before('year'))},${count(before('month'))})),""))`,
+      from: `IF(OR(${paid}="",${months}=""),"",IFERROR(IF(AND(ISNUMBER(${above}),${above}>=${paid}),${above}+1,${paid}),${paid}))`,
+      to: `IF(OR(${from}="",${months}=""),"",IFERROR(EDATE(${from},${months})-1,""))`,
+    };
   }
 
   // data: {connections, bills, plans, extra:{connections:[...headers], ...}} -> Uint8Array (.xlsx)
@@ -545,5 +623,5 @@
     return zip(files);
   }
 
-  globalThis.PIXlsx = {SHEETS, read, write, isoFromText};
+  globalThis.PIXlsx = {SHEETS, read, write, isoFromText, PLAN_CHOICES, PAID_BY, BILL_PAID_BY, isShortPlan, isPayMethod};
 })();

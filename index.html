@@ -304,15 +304,8 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
     <label class="f">Payment last date<input id="bDue" type="date"></label>
     <label class="f">Paid on <span class="tiny muted" style="font-weight:400">(if paid)</span><input id="bPaid" type="date"></label>
    </div>
-   <fieldset><legend>Paid by</legend>
-    <div class="pills" id="bPaidBy">
-     <label><input type="radio" name="bpaidby" value="Online"><span>Online</span></label>
-     <label><input type="radio" name="bpaidby" value="UPI"><span>UPI</span></label>
-     <label><input type="radio" name="bpaidby" value="Auto-debit"><span>Auto-debit</span></label>
-     <label><input type="radio" name="bpaidby" value="Cheque"><span>Cheque</span></label>
-     <label><input type="radio" name="bpaidby" value="Cash"><span>Cash</span></label>
-    </div>
-   </fieldset>
+   <label class="f">Paid by<select id="bPaidBy"></select></label>
+   <label class="f" id="bPaidByOtherRow" hidden>Type how it was paid<input id="bPaidByOther" maxlength="60" autocomplete="off" placeholder="e.g. SBI credit card"></label>
    <label class="f">Ref. / cheque no.<input id="bRef" maxlength="60" autocomplete="off"></label>
    <label class="f">Remarks<textarea id="bNotes" rows="2" maxlength="1000"></textarea></label>
    <p class="err" id="bError" role="alert"></p>
@@ -336,36 +329,19 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
     <label class="f">Paid on<input id="pPaid" type="date"></label>
     <label class="f">Amount (₹)<input id="pAmount" type="number" min="0" step="any" inputmode="decimal"></label>
    </div>
-   <fieldset><legend>Plan</legend>
-    <div class="pills" id="pChips">
-     <label><input type="radio" name="pchip" value="1|1 month"><span>1 month</span></label>
-     <label><input type="radio" name="pchip" value="3|3 months"><span>3 months</span></label>
-     <label><input type="radio" name="pchip" value="6|6 months"><span>6 months</span></label>
-     <label><input type="radio" name="pchip" value="7|6+1"><span>6+1</span></label>
-     <label><input type="radio" name="pchip" value="12|1 Year"><span>1 year</span></label>
-     <label><input type="radio" name="pchip" value="14|12+2"><span>12+2</span></label>
-     <label><input type="radio" name="pchip" value="15|12+3"><span>12+3</span></label>
-    </div>
-   </fieldset>
    <div class="two">
-    <label class="f">Plan details<input id="pPlan" maxlength="120" autocomplete="off" placeholder="e.g. 12+3 · 100 Mbps"></label>
+    <label class="f">Plan<select id="pPlan"></select></label>
     <label class="f">Months<input id="pMonths" type="number" min="0" step="1" inputmode="numeric"></label>
    </div>
+   <label class="f" id="pPlanOtherRow" hidden>Your plan<input id="pPlanOther" maxlength="120" autocomplete="off" placeholder="e.g. 12+4 or 12+1 month"></label>
    <div class="two">
     <label class="f">Plan from<input id="pFrom" type="date"></label>
     <label class="f">Plan to<input id="pTo" type="date"></label>
    </div>
    <p class="infobox" id="pSummary"></p>
-   <fieldset><legend>Paid by</legend>
-    <div class="pills" id="pPaidBy">
-     <label><input type="radio" name="ppaidby" value="Online"><span>Online</span></label>
-     <label><input type="radio" name="ppaidby" value="UPI"><span>UPI</span></label>
-     <label><input type="radio" name="ppaidby" value="Amazon Pay"><span>Amazon Pay</span></label>
-     <label><input type="radio" name="ppaidby" value="Cheque"><span>Cheque</span></label>
-     <label><input type="radio" name="ppaidby" value="Cash"><span>Cash</span></label>
-    </div>
-   </fieldset>
-   <label class="f">Remarks <span class="tiny muted" style="font-weight:400">(cheque no., receipt…)</span><textarea id="pNotes" rows="2" maxlength="1000"></textarea></label>
+   <label class="f">Paid by<select id="pPaidBy"></select></label>
+   <label class="f" id="pPaidByOtherRow" hidden>Type how it was paid<input id="pPaidByOther" maxlength="60" autocomplete="off" placeholder="e.g. SBI credit card"></label>
+   <label class="f">Remarks<textarea id="pNotes" rows="2" maxlength="1000" placeholder="Cheque no., receipt…"></textarea></label>
    <p class="err" id="pError" role="alert"></p>
   </div>
   <div class="df">
@@ -872,6 +848,21 @@ function billsView() {
 // ---------------------------------------------------------------------------
 const radioValue=name=>document.querySelector('input[name='+name+']:checked')?.value||'';
 const setRadio=(name,value)=>{for (const input of document.querySelectorAll('input[name='+name+']')) input.checked=input.value===value;};
+// A drop-down of the usual choices and those typed before, with a box (id + 'Other') for anything else.
+const OWN='__own';
+const showOwn=id=>{get(id+'OtherRow').hidden=get(id).value!==OWN;};
+const choiceValue=id=>get(id).value===OWN?get(id+'Other').value.trim():get(id).value;
+function setChoice(id,usual,used,value,ownLabel) {
+  const text=String(value??'').trim(), list=[...usual];
+  for (const item of used) if (item && !list.some(x=>norm(x)===norm(item))) list.push(item);
+  const at=list.findIndex(x=>norm(x)===norm(text));
+  if (text && at>=0) list[at]=text;   // the row's own spelling, so opening it changes nothing
+  get(id).innerHTML='<option value="">Choose…</option>'+list.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'<option value="'+OWN+'">'+esc(ownLabel)+'</option>';
+  get(id).value=!text?'':at>=0?text:OWN;
+  get(id+'Other').value=text && at<0?text:'';
+  showOwn(id);
+}
+const paidByUsed=()=>[...db.plans,...db.bills].map(r=>String(r.paidBy??'').trim()).filter(PIXlsx.isPayMethod);
 const numberValue=id=>{const text=get(id).value.trim();return text===''?null:Number(text);};
 function badNumber(ids,errorId) {
   for (const [id,name] of ids) {
@@ -988,7 +979,7 @@ function loadBill(record,preset={}) {
   get('bCount').value=b.count??(record?'':s?.latest?.count??(/corporate/i.test(get('bBill').value)&&corporate?corporate:''));
   get('bDue').value=isIso(b.due)?b.due:record?'':expectedDue(s||{},month);
   get('bPaid').value=isIso(b.paid)?b.paid:preset.paidToday?today():'';
-  setRadio('bpaidby',b.paidBy??(record?'':s?.rows.find(r=>r.paidBy)?.paidBy??''));
+  setChoice('bPaidBy',PIXlsx.BILL_PAID_BY,paidByUsed(),b.paidBy??(record?'':s?.rows.find(r=>r.paidBy)?.paidBy??''),'Other…');
   get('bRef').value=b.ref??'';
   get('bNotes').value=b.notes??'';
   get('bDelete').hidden=!record;
@@ -1013,7 +1004,7 @@ get('billForm').addEventListener('submit',event=>{
   event.preventDefault();
   get('bError').textContent='';
   const fields={month:get('bMonth').value,bill:get('bBill').value.trim()||'Monthly bill',count:numberValue('bCount'),amount:numberValue('bAmount'),
-    due:get('bDue').value,paid:get('bPaid').value,paidBy:get('bPaid').value?radioValue('bpaidby'):(editingBill?.paidBy??''),ref:get('bRef').value.trim(),notes:get('bNotes').value.trim()};
+    due:get('bDue').value,paid:get('bPaid').value,paidBy:get('bPaid').value?choiceValue('bPaidBy'):(editingBill?.paidBy??''),ref:get('bRef').value.trim(),notes:get('bNotes').value.trim()};
   if (badNumber([['bAmount','bill amount'],['bCount','number of connections']],'bError')) return;
   if (fields.paid && fields.paid>today()) {get('bError').textContent='The paid-on date is in the future.';get('bPaid').focus();return;}
   const change=putChange('bills',editingBill,fields);
@@ -1030,7 +1021,7 @@ get('bDelete').onclick=()=>{
 // ---------------------------------------------------------------------------
 // Plan payment window
 // ---------------------------------------------------------------------------
-let editingPlan=null, periodTouched=false;
+let editingPlan=null, typed={from:false,to:false};
 function openPlan(record=null,preset={}) {
   if (!db) return;
   get('addDialog').close();
@@ -1048,25 +1039,29 @@ function openPlan(record=null,preset={}) {
   get('pPaid').value=isIso(p.paid)?p.paid:today();
   const last=chosenGroup?.current;
   get('pAmount').value=p.amount??'';
-  get('pPlan').value=p.plan??(record?'':last?.plan??'');
+  // A renewal starts from the last plan, with "12+3M" and the like written the way the list has them.
+  const lastPlan=String(last?.plan??'').replace(/^\s*(\d+)\s*\+\s*(\d+)\s*m?\s*$/i,'$1+$2');
+  setChoice('pPlan',PIXlsx.PLAN_CHOICES,db.plans.map(x=>String(x.plan??'').trim()).filter(PIXlsx.isShortPlan),record?p.plan:lastPlan,'Custom…');
   get('pMonths').value=p.months??(record?'':last?.months??planMonths(last?.plan)??'');
   get('pFrom').value=isIso(p.from)?p.from:'';
   get('pTo').value=isIso(p.to)?p.to:'';
-  setRadio('ppaidby',p.paidBy??(record?'':chosenGroup?.payments.find(x=>x.paidBy)?.paidBy??''));
+  setChoice('pPaidBy',PIXlsx.PAID_BY,paidByUsed(),p.paidBy??(record?'':chosenGroup?.payments.find(x=>x.paidBy)?.paidBy??''),'Other…');
   get('pNotes').value=p.notes??'';
   get('pDelete').hidden=!record;
   get('pError').textContent='';
-  periodTouched=Boolean(record);
-  syncChip();
-  planUpdated();
+  typed={from:false,to:false};
+  // A saved payment with only one of the two dates gets the other one.
+  if (record && monthsChosen()) {
+    if (!get('pFrom').value && get('pTo').value) get('pFrom').value=startOf(get('pTo').value,monthsChosen());
+    if (get('pFrom').value && !get('pTo').value) get('pTo').value=endOf(get('pFrom').value,monthsChosen());
+  }
+  planDates();
   get('planDialog').showModal();
   (record?get('pTitle'):get('pAmount')).focus();
 }
-function syncChip() {
-  const months=numberValue('pMonths');
-  const match=[...document.querySelectorAll('input[name=pchip]')].find(i=>Number(i.value.split('|')[0])===months&&norm(get('pPlan').value).includes(norm(i.value.split('|')[1]).replace(/s$/,'')));
-  setRadio('pchip',match?match.value:'');
-}
+const monthsChosen=()=>{const m=numberValue('pMonths');return m>0?m:0;};
+const endOf=(from,months)=>addDays(addMonths(from,months),-1);
+const startOf=(to,months)=>addMonths(addDays(to,1),-months);
 // The new period starts the day after the current plan ends (renewed early), or on the day paid.
 function suggestedPeriod() {
   const paid=get('pPaid').value, months=numberValue('pMonths');
@@ -1074,38 +1069,55 @@ function suggestedPeriod() {
   const group=planGroups().find(g=>norm(g.name)===norm(get('pConn').value));
   const previous=group?.payments.filter(p=>p!==editingPlan&&isIso(p.to)&&p.paid<=paid).sort((a,b)=>b.to.localeCompare(a.to))[0];
   const from=previous&&previous.to>=paid?addDays(previous.to,1):paid;
-  return {from,to:addDays(addMonths(from,months),-1)};
+  return {from,to:endOf(from,months)};
 }
-function planUpdated() {
-  if (!periodTouched) {
-    const period=suggestedPeriod();
-    get('pFrom').value=period?.from||'';
-    get('pTo').value=period?.to||'';
+// Plan from and Plan to fill each other in from the months; a date the person typed is left alone.
+// changed: 'from', 'to', 'plan' (plan or months), 'paid' (date paid or connection), or nothing.
+function planDates(changed) {
+  const months=monthsChosen(), start=get('pFrom'), end=get('pTo');
+  if (changed==='from' || changed==='to') {
+    // An emptied box stays empty while the date is being retyped.
+    typed[changed]=isIso((changed==='from'?start:end).value);
+    if (months && changed==='from' && typed.from && !typed.to) end.value=endOf(start.value,months);
+    if (months && changed==='to' && typed.to && !typed.from) start.value=startOf(end.value,months);
+  } else {
+    // A different plan means a different period, unless only the end date was typed.
+    if (changed==='plan' && !(typed.to && !typed.from)) typed.to=false;
+    if (!editingPlan && !typed.from && !typed.to) {
+      const period=suggestedPeriod();
+      start.value=period?.from||'';
+      end.value=period?.to||'';
+    } else if (months && changed==='plan') {
+      if (!typed.to && isIso(start.value)) end.value=endOf(start.value,months);
+      else if (!typed.from && isIso(end.value)) start.value=startOf(end.value,months);
+    }
   }
-  const from=get('pFrom').value, to=get('pTo').value;
+  const from=start.value, to=end.value;
   if (isIso(from)&&isIso(to)&&to>=from) {
     const remind=addDays(to,-PLAN_WARN_DAYS);
     get('pSummary').innerHTML='<b>'+esc(showDate(from))+' → '+esc(showDate(to))+'</b>'+(numberValue('pMonths')?' · '+esc(plural(numberValue('pMonths'),'month')):'')+
       '<br>The app starts reminding you on '+esc(showDate(remind))+', '+PLAN_WARN_DAYS+' days before it ends.';
   } else get('pSummary').textContent=numberValue('pMonths')?'':'Choose a plan or type the months to work out the plan period.';
 }
-get('pChips').addEventListener('change',()=>{
-  const [months,label]=radioValue('pchip').split('|');
-  get('pMonths').value=months;
-  const rest=get('pPlan').value.replace(/^\s*(\d+\s*\+\s*\d+|\d+\s*(months?|years?)|1 year|1 month)\s*(·\s*)?/i,'').trim();
-  get('pPlan').value=label+(rest?' · '+rest:'');
-  if (!editingPlan) periodTouched=false;
-  planUpdated();
+for (const id of ['bPaidBy','pPaidBy','pPlan']) get(id).addEventListener('change',()=>{
+  showOwn(id);
+  if (get(id).value===OWN) get(id+'Other').focus();
 });
-get('pPlan').addEventListener('input',()=>{const m=planMonths(get('pPlan').value);if (m) get('pMonths').value=m;syncChip();planUpdated();});
-get('pMonths').addEventListener('input',()=>{syncChip();planUpdated();});
-for (const id of ['pPaid','pConn']) get(id).addEventListener('input',()=>{if (!editingPlan) periodTouched=false;planUpdated();});
-for (const id of ['pFrom','pTo']) get(id).addEventListener('input',()=>{periodTouched=true;planUpdated();});
+get('pPlan').addEventListener('change',()=>{
+  if (get('pPlan').value===OWN && !get('pPlanOther').value) return;   // waits for the plan to be typed
+  get('pMonths').value=planMonths(choiceValue('pPlan'))??'';
+  planDates('plan');
+});
+get('pPlanOther').addEventListener('input',()=>{const m=planMonths(get('pPlanOther').value);if (m) get('pMonths').value=m;planDates('plan');});
+get('pMonths').addEventListener('input',()=>planDates('plan'));
+for (const id of ['pPaid','pConn']) get(id).addEventListener('input',()=>{if (!editingPlan) typed={from:false,to:false};planDates('paid');});
+get('pFrom').addEventListener('input',()=>planDates('from'));
+get('pTo').addEventListener('input',()=>planDates('to'));
 get('planForm').addEventListener('submit',event=>{
   event.preventDefault();
   get('pError').textContent='';
-  const fields={connection:get('pConn').value,paid:get('pPaid').value,amount:numberValue('pAmount'),plan:get('pPlan').value.trim(),months:numberValue('pMonths'),
-    from:get('pFrom').value,to:get('pTo').value,paidBy:radioValue('ppaidby'),notes:get('pNotes').value.trim()};
+  const fields={connection:get('pConn').value,paid:get('pPaid').value,amount:numberValue('pAmount'),plan:choiceValue('pPlan'),months:numberValue('pMonths'),
+    from:get('pFrom').value,to:get('pTo').value,paidBy:choiceValue('pPaidBy'),notes:get('pNotes').value.trim()};
   if (!fields.connection) {get('pError').textContent='Add the broadband connection first (Connections → New connection, paid by Plan).';return;}
   if (!isIso(fields.paid)) {get('pError').textContent='Enter the date it was paid.';get('pPaid').focus();return;}
   if (badNumber([['pAmount','amount'],['pMonths','months']],'pError')) return;

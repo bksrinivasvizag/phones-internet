@@ -64,9 +64,12 @@ Then tick who may open it under **Admin → Access**.
 - **Record a payment → Monthly bill**: bill, month, amount, number of connections, last date, paid on.
   Leave *Paid on* empty if it is not paid yet; **Mark as paid** later fills in today's date.
   Choosing a month that is already entered opens that bill instead of adding a second one.
-- **Record a payment → Plan payment / renewal**: pick 1 month, 3 months, 6+1, 1 year, 12+2 or 12+3 (or type the
-  months). The new period starts the day after the current plan ends if you renew early, otherwise on the day paid.
-  You can change *Plan from* and *Plan to* by hand.
+- **Record a payment → Plan payment / renewal**: pick the **Plan** from the list, or **Custom…** to type your own
+  (for example `12+4`). The new period starts the day after the current plan ends if you renew early, otherwise on
+  the day paid. Change *Plan from* and *Plan to* follows, or the other way round. **Paid by** has a list too, with
+  **Other…** for anything else. What you type is offered again next time.
+- On a connection's tab in Excel, *Plan* and *Paid by* have drop-down lists (you can still type something else). In
+  the empty rows, *Months*, *Plan from* and *Plan to* work themselves out from *Paid on* and *Plan*.
 - **Connections**: every number and line, with filters (Mobiles, Broadband, Name missing, Closed) and search.
   Tap one to change it. When a number is given up, set **Status → Closed** instead of deleting it; its history stays.
 - The badge at the top shows the sync state, as in the ledger app: **Saved to OneDrive**, **N changes not synced**,
