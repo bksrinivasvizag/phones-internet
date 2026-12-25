@@ -482,10 +482,22 @@
       `<autoFilter ref="A1:${last}${lastRow}"/>${lists}<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
   }
 
+  // ---------------------------------------------------------------- how a connection is paid
+  const BILLING = ['Corporate bill', 'Own monthly bill', 'Prepaid', 'Plan'];
+  // It is typed by hand; this tells which of those the words mean, so the reminders still work.
+  function billingKind(text) {
+    const t = norm(text);
+    if (/corporate/.test(t)) return 'corporate bill';
+    if (/prepaid|recharge/.test(t)) return 'prepaid';
+    if (/monthly|postpaid|own bill/.test(t)) return 'own monthly bill';
+    if (/plan|year|month|\d\s*\+\s*\d/.test(t)) return 'plan';
+    return t;
+  }
+
   // ---------------------------------------------------------------- connection tabs
   // Broadband connections, and any connection with plan payments, have a tab of their own
   // for their details and payments. Its first cell starts with TAB_MARK.
-  const hasOwnTab = (c, data) => !['', 'mobile'].includes(norm(c.type)) || norm(c.billing) === 'plan'
+  const hasOwnTab = (c, data) => !['', 'mobile'].includes(norm(c.type)) || billingKind(c.billing) === 'plan'
     || (data.plans || []).some(p => ownerOf(data.connections, p.connection) === c);
   const labelOf = c => String(c.title || c.number || c.provider || '').trim() || 'Connection';
   // The connection a payment or bill names, by connection name or number.
@@ -508,7 +520,7 @@
     const oldest = field => (a, b) => String(a[field] || '').localeCompare(String(b[field] || ''));
     const paidPlans = (data.plans || []).filter(p => mine(p.connection)).sort(oldest('paid'));
     const paidBills = (data.bills || []).filter(b => mine(b.bill)).sort(oldest('month'));
-    const monthly = norm(connection.billing) === 'own monthly bill';
+    const monthly = billingKind(connection.billing) === 'own monthly bill';
     const tables = [
       (paidPlans.length || !monthly) && {schema: plans, skip: 'connection', records: paidPlans},
       (paidBills.length || monthly) && {schema: bills, skip: 'bill', records: paidBills},
@@ -625,5 +637,5 @@
     return zip(files);
   }
 
-  globalThis.PIXlsx = {SHEETS, read, write, isoFromText, PLAN_CHOICES, PAID_BY, BILL_PAID_BY, isShortPlan, isPayMethod};
+  globalThis.PIXlsx = {SHEETS, read, write, isoFromText, PLAN_CHOICES, PAID_BY, BILL_PAID_BY, isShortPlan, isPayMethod, BILLING, billingKind};
 })();

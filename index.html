@@ -136,9 +136,6 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;border:1px solid va
 .pills input:focus-visible+span{outline:3px solid #8DB3EA}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 legend{font-size:12px;font-weight:600;color:var(--muted);padding:0;margin-bottom:6px}
-.choice{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
-.choice:has(input:checked){border:1.5px solid var(--blue);background:var(--pale)}
-.choice input{width:18px;height:18px;accent-color:var(--blue);margin:0;flex:none}
 .infobox{background:var(--pale);border:1px solid var(--infoline);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--soft)}
 .infobox b{color:var(--text)}
 .infobox:empty{display:none}
@@ -261,14 +258,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
     <label class="f">Connection date<input id="cConnected" type="date"></label>
     <label class="f">Status<select id="cStatus"><option>Active</option><option>Closed</option></select></label>
    </div>
-   <fieldset><legend>How it is paid</legend>
-    <div class="stack" style="gap:6px" id="cBilling">
-     <label class="choice"><input type="radio" name="billing" value="Corporate bill"><span>In the corporate monthly bill</span></label>
-     <label class="choice"><input type="radio" name="billing" value="Own monthly bill"><span>Own monthly bill</span></label>
-     <label class="choice"><input type="radio" name="billing" value="Prepaid"><span>Prepaid recharge</span></label>
-     <label class="choice"><input type="radio" name="billing" value="Plan"><span>Plan paid ahead (1 year, 12+3, 12+2…)</span></label>
-    </div>
-   </fieldset>
+   <label class="f">How it is paid<input id="cBilling" list="billingList" maxlength="60" autocomplete="off" placeholder="type it, e.g. Plan, Prepaid, Own monthly bill"></label>
    <div class="two">
     <label class="f">Plan<input id="cPlan" maxlength="120" autocomplete="off" placeholder="e.g. ₹199 · 2 GB/day"></label>
     <label class="f" id="cRentBox">Monthly amount (₹)<input id="cRent" type="number" min="0" step="any" inputmode="decimal"></label>
@@ -354,7 +344,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
 </dialog>
 
 <datalist id="providerList"><option value="Airtel"><option value="Jio"><option value="BSNL"><option value="Vi"><option value="ACT"></datalist>
-<datalist id="nameList"></datalist><datalist id="centerList"></datalist><datalist id="billList"></datalist>
+<datalist id="nameList"></datalist><datalist id="centerList"></datalist><datalist id="billList"></datalist><datalist id="billingList"></datalist>
 
 <script>
 'use strict';
@@ -541,7 +531,7 @@ const isActive=c=>norm(c.status)!=='closed';
 const isMobile=c=>!norm(c.type)||norm(c.type)==='mobile';
 const connLabel=c=>String(c.title||'').trim()||fmtNumber(c.number)||String(c.provider||'').trim()||'Connection';
 const connKey=c=>norm(c.title||c.number||c.provider);
-const billingOf=c=>norm(c.billing);
+const billingOf=c=>PIXlsx.billingKind(c.billing);
 const needsName=c=>isActive(c)&&!String(c.name||'').trim();
 const byMonthDesc=(a,b)=>String(b.month||'').localeCompare(String(a.month||''));
 
@@ -722,6 +712,7 @@ function fillLists() {
   };
   options('nameList',db.connections.map(c=>c.name));
   options('centerList',db.connections.map(c=>c.center));
+  options('billingList',[...PIXlsx.BILLING,...db.connections.map(c=>c.billing)]);
   options('billList',['Airtel corporate plan',...db.bills.map(b=>b.bill),...db.connections.filter(c=>billingOf(c)==='own monthly bill').map(connLabel)]);
 }
 function emptyState(text,button) {
@@ -801,7 +792,7 @@ function connectionsView() {
   const words=norm(connSearch).split(' ').filter(Boolean);
   const shown=all.filter(test).filter(c=>words.every(w=>norm([c.title,c.number,String(c.number||'').replace(/\D/g,''),c.account,c.name,c.usedBy,c.center,c.provider,c.plan,c.notes].join(' ')).includes(w)));
   const chip=(key,label)=>'<button type="button" data-action="connFilter" data-id="'+key+'" aria-pressed="'+(connFilter===key)+'">'+label+' ('+counts[key]+')</button>';
-  const paidText=c=>({'corporate bill':'Corporate bill','own monthly bill':'Own bill','prepaid':'Prepaid','plan':'Plan'}[billingOf(c)]||c.billing||'');
+  const paidText=c=>norm(c.billing)==='own monthly bill'?'Own bill':c.billing||'';
   // Broadband comes first, then the numbers, each group with its own columns. A broadband
   // line has no "Used by"; it shows the last payment and when to renew instead.
   const groups=planGroups();
@@ -923,8 +914,7 @@ function openConnection(record=null) {
   get('cValidTill').value=isIso(c.validTill)?c.validTill:'';
   get('cRent').value=c.rent??'';
   get('cStatus').value=isActive(c)?'Active':'Closed';
-  const billing=['Corporate bill','Own monthly bill','Prepaid','Plan'].find(b=>norm(b)===billingOf(c))||(record?'':'Corporate bill');
-  setRadio('billing',billing);
+  get('cBilling').value=record?c.billing??'':'Corporate bill';
   get('cDelete').hidden=!record;
   get('cError').textContent='';
   connUpdated();
@@ -932,27 +922,30 @@ function openConnection(record=null) {
   (record?(c.name?get('cTitleH'):get('cName')):get('cNumber')).focus();
 }
 function connUpdated() {
-  const type=radioValue('ctype'), billing=radioValue('billing');
+  const type=radioValue('ctype'), kind=PIXlsx.billingKind(get('cBilling').value);
   get('cNumberLabel').textContent=type==='Broadband'?'User ID / number':type==='Landline'?'Phone number':'Mobile number';
   get('cUsedByBox').hidden=type==='Broadband';
-  get('cValidBox').hidden=billing!=='Prepaid';
-  get('cRentBox').hidden=!['Own monthly bill','Prepaid'].includes(billing);
+  get('cValidBox').hidden=kind!=='prepaid';
+  get('cRentBox').hidden=!['own monthly bill','prepaid'].includes(kind);
 }
 get('cType').addEventListener('change',()=>{
   // A broadband line is usually paid as a plan.
-  if (radioValue('ctype')==='Broadband' && !editingConn && radioValue('billing')==='Corporate bill') setRadio('billing','Plan');
+  if (radioValue('ctype')==='Broadband' && !editingConn && norm(get('cBilling').value)==='corporate bill') get('cBilling').value='Plan';
   connUpdated();
 });
-get('cBilling').addEventListener('change',connUpdated);
+get('cBilling').addEventListener('input',connUpdated);
+// Selected on entry, so typing replaces what is there.
+get('cBilling').addEventListener('focus',()=>get('cBilling').select());
 get('connForm').addEventListener('submit',event=>{
   event.preventDefault();
   get('cError').textContent='';
-  const billing=radioValue('billing');
+  const typedBilling=get('cBilling').value.trim();
+  const billing=PIXlsx.BILLING.find(b=>norm(b)===norm(typedBilling))||typedBilling, kind=PIXlsx.billingKind(billing);
   const fields={type:radioValue('ctype'),title:get('cTitle').value.trim(),provider:get('cProvider').value.trim(),number:get('cNumber').value.trim(),
     account:get('cAccount').value.trim(),name:get('cName').value.trim(),usedBy:get('cUsedBy').value.trim(),center:get('cCenter').value.trim(),
     connected:get('cConnected').value,billing,plan:get('cPlan').value.trim(),
-    rent:['Own monthly bill','Prepaid'].includes(billing)?numberValue('cRent'):(editingConn?.rent??null),
-    validTill:billing==='Prepaid'?get('cValidTill').value:(editingConn?.validTill??''),
+    rent:['own monthly bill','prepaid'].includes(kind)?numberValue('cRent'):(editingConn?.rent??null),
+    validTill:kind==='prepaid'?get('cValidTill').value:(editingConn?.validTill??''),
     status:get('cStatus').value,notes:get('cNotes').value.trim()};
   if (!fields.number && !fields.title) {get('cError').textContent='Enter the number, or a name for the connection.';get('cNumber').focus();return;}
   if (badNumber([['cRent','monthly amount']],'cError')) return;

@@ -92,7 +92,9 @@ You can open and edit `Phones and Internet.xlsx` in Excel too. The app reads it 
   spare copy and isn't read for those connections.
 - A tab you hide in Excel (other than **Connections**) stays hidden when the app saves.
 - Row 1 holds the column names. The app finds columns by name, so you can move them. Columns you add are kept.
-- **How it is paid** is one of: `Corporate bill`, `Own monthly bill`, `Prepaid`, `Plan`.
+- **How it is paid** is typed freely. The app's reminders follow the words in it: `corporate` (part of the
+  corporate bill), `prepaid` or `recharge`, `monthly` or `postpaid` (its own monthly bill), and `plan`, `year`,
+  `month` or `12+3` (a plan paid ahead). Anything else is kept and shown, without those reminders.
 - **Status** is `Active` or `Closed`.
 - On a connection's tab, keep the headings (**Details**, **Plan payments**) and the column names under them.
 - **Monthly bills → Bill** groups the bills, for example `Airtel corporate plan`. A connection with its own monthly
