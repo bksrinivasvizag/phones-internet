@@ -3,6 +3,7 @@
 // tab holds the column names; the app finds columns by name, so columns can be
 // moved in Excel. Columns the app doesn't know are kept as they are.
 // The last column, ID, is hidden in Excel: the app uses it to find a row again.
+// After those three comes one tab for each broadband connection, made again at every save.
 // Works in the browser (reading and writing) and in Node (writing only).
 (function () {
   'use strict';
@@ -49,6 +50,7 @@
     ]},
   ];
   const ID = 'ID';
+  const GENERATED = 'Filled in by the Phones & Internet app.';
   const mainNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const relNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const utf8 = new TextEncoder();
@@ -200,17 +202,28 @@
     for (const sheet of deep(book, 'sheet')) {
       const name = sheet.getAttribute('name');
       const schema = SHEETS.find(s => norm(s.name) === norm(name));
-      if (!schema) { result.otherTabs.push(name); continue; }
       const rid = sheet.getAttributeNS(relNS, 'id') || sheet.getAttribute('r:id');
       const rel = deep(rels, 'Relationship').find(r => r.getAttribute('Id') === rid);
-      if (!rel) continue;
-      const target = rel.getAttribute('Target');
+      const target = rel?.getAttribute('Target') || '';
       const path = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
-      const text = await part(parts, path);
+      const text = rel ? await part(parts, path) : null;
+      if (!schema) {
+        // Connection tabs are made again at every save, so they are not read back.
+        if (!text || !firstCell(parseXml(text), strings).startsWith(GENERATED)) result.otherTabs.push(name);
+        continue;
+      }
       if (!text) continue;
       readSheet(parseXml(text), schema, strings, epoch, result);
     }
     return result;
+  }
+
+  function firstCell(doc, strings) {
+    const first = deep(doc, 'c')[0];
+    if (first?.getAttribute('r') !== 'A1') return '';
+    const type = first.getAttribute('t');
+    if (type === 's') return strings[Number(kid(first, 'v')?.textContent)] ?? '';
+    return deep(first, type === 'inlineStr' ? 't' : 'v').map(node => node.textContent).join('');
   }
 
   function readSheet(doc, schema, strings, epoch, result) {
@@ -288,7 +301,7 @@
   const esc = text => String(text).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]))
     // Characters XML doesn't allow
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
-  const STYLE = {text: 0, header: 1, money: 2, date: 3, link: 4, wrap: 5, number: 0, month: 6};
+  const STYLE = {text: 0, header: 1, money: 2, date: 3, link: 4, wrap: 5, number: 0, month: 6, title: 7, dateLeft: 8, moneyLeft: 9};
   const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="${mainNS}">
 <numFmts count="3"><numFmt numFmtId="164" formatCode="[&gt;=10000000]##\\,##\\,##\\,##0.00;[&gt;=100000]##\\,##\\,##0.00;##,##0.00"/><numFmt numFmtId="165" formatCode="dd\\-mmm\\-yyyy"/><numFmt numFmtId="166" formatCode="mmm\\-yyyy"/></numFmts>
@@ -296,7 +309,7 @@
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE8F6"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
@@ -343,12 +356,76 @@
       `<autoFilter ref="A1:${last}${lastRow}"/><pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
   }
 
+  // ---------------------------------------------------------------- connection tabs
+  // Each broadband connection also gets a tab of its own: its details and its payments,
+  // taken from the three tabs above. Its first cell starts with GENERATED.
+  const hasOwnTab = c => !['', 'mobile'].includes(norm(c.type));
+  const labelOf = c => String(c.title || c.number || c.provider || '').trim() || 'Connection';
+  // The connection a payment or bill names, by connection name or number.
+  const ownerOf = (connections, text) => !norm(text) ? undefined : connections.find(c =>
+    [labelOf(c), c.title, c.number].some(value => norm(value) === norm(text)));
+
+  function tabName(label, used) {
+    // Excel: at most 31 characters, none of [ ] : * ? / \ and no two tabs alike.
+    const clean = label.replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').replace(/^['\s]+|['\s]+$/g, '') || 'Connection';
+    let name = clean.slice(0, 31).replace(/['\s]+$/, '');
+    for (let n = 2; used.has(norm(name)); n++) name = clean.slice(0, 30 - String(n).length).trim() + ' ' + n;
+    used.add(norm(name));
+    return name;
+  }
+
+  function connectionXml(connection, data) {
+    const rows = [];
+    let r = 0;
+    const row = cells => { r++; rows.push(`<row r="${r}">${cells ? cells(r) : ''}</row>`); };
+    const line = (text, style) => row(n => textCell('A' + n, text, style));
+    const leftAligned = xml => xml.replace(` s="${STYLE.date}"`, ` s="${STYLE.dateLeft}"`)
+      .replace(` s="${STYLE.money}"`, ` s="${STYLE.moneyLeft}"`);
+    const mine = record => ownerOf(data.connections, record) === connection;
+    const [details, bills, plans] = SHEETS;
+
+    line(GENERATED + ' Change things in the app or in the first three tabs.');
+    line('Anything typed on this tab is replaced at the next save.');
+    row();
+    line('Details', STYLE.title);
+    const fields = [...details.columns.map(([key, title, type]) => [title, type, connection[key]]),
+      ...(data.extra?.connections || []).map(title => [title, 'extra', connection.extra?.[title]])];
+    for (const [title, type, value] of fields) row(n => textCell('A' + n, title) + leftAligned(cell('B' + n, type, value)));
+
+    const table = (schema, skip, records) => {
+      const columns = [...schema.columns.filter(([key]) => key !== skip),
+        ...(data.extra?.[schema.key] || []).map(title => [null, title, 'extra'])];
+      row();
+      line(schema.name, STYLE.title);
+      row(n => columns.map(([, title], i) => textCell(letter(i) + n, title, STYLE.header)).join(''));
+      for (const record of records) row(n => columns.map(([key, title, type], i) =>
+        cell(letter(i) + n, type, key ? record[key] : record.extra?.[title])).join(''));
+      if (!records.length) line('Nothing entered yet.');
+    };
+    const newest = field => (a, b) => String(b[field] || '').localeCompare(String(a[field] || ''));
+    const paidPlans = (data.plans || []).filter(p => mine(p.connection)).sort(newest('paid'));
+    const paidBills = (data.bills || []).filter(b => mine(b.bill)).sort(newest('month'));
+    const monthly = norm(connection.billing) === 'own monthly bill';
+    if (paidPlans.length || !monthly) table(plans, 'connection', paidPlans);
+    if (paidBills.length || monthly) table(bills, 'bill', paidBills);
+
+    const cols = [18, 14, 28, 10, 13, 13, 12, 30].map((width, i) =>
+      `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="${mainNS}" xmlns:r="${relNS}"><sheetViews><sheetView workbookViewId="0"/></sheetViews>` +
+      `<sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows.join('')}</sheetData>` +
+      `<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+  }
+
   // data: {connections, bills, plans, extra:{connections:[...headers], ...}} -> Uint8Array (.xlsx)
   function write(data) {
     const files = [];
-    const sheetFiles = SHEETS.map((schema, index) => ['xl/worksheets/sheet' + (index + 1) + '.xml',
-      sheetXml(schema, data[schema.key] || [], data.extra?.[schema.key] || [])]);
-    const names = SHEETS.map(s => s.name);
+    const used = new Set([...SHEETS.map(s => norm(s.name)), 'history']); // "History" is reserved by Excel
+    const tabs = (data.connections || []).filter(hasOwnTab)
+      .map(c => ({name: tabName(labelOf(c), used), xml: connectionXml(c, data)}));
+    const sheetFiles = [...SHEETS.map(schema => sheetXml(schema, data[schema.key] || [], data.extra?.[schema.key] || [])),
+      ...tabs.map(tab => tab.xml)].map((xml, index) => ['xl/worksheets/sheet' + (index + 1) + '.xml', xml]);
+    const names = [...SHEETS, ...tabs].map(s => s.name);
     files.push(['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${
       sheetFiles.map(([path]) => `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
@@ -359,10 +436,10 @@
 <workbook xmlns="${mainNS}" xmlns:r="${relNS}"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>${
       names.map((name, i) => `<sheet name="${esc(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')
     }</sheets><definedNames>${
-      names.map((name, i) => {
-        const columns = SHEETS[i].columns.length + (data.extra?.[SHEETS[i].key]?.length || 0) + 1;
-        const rows = Math.max(1, (data[SHEETS[i].key] || []).length + 1);
-        return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(name)}'!$A$1:$${letter(columns - 1)}$${rows}</definedName>`;
+      SHEETS.map((schema, i) => {
+        const columns = schema.columns.length + (data.extra?.[schema.key]?.length || 0) + 1;
+        const rows = Math.max(1, (data[schema.key] || []).length + 1);
+        return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(schema.name)}'!$A$1:$${letter(columns - 1)}$${rows}</definedName>`;
       }).join('')
     }</definedNames></workbook>`]);
     files.push(['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

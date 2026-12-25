@@ -80,6 +80,9 @@ Then tick who may open it under **Admin → Access**.
 You can open and edit `Phones and Internet.xlsx` in Excel too. The app reads it at the next sync.
 
 - Three tabs: **Connections**, **Monthly bills** and **Plan payments**. Keep their names.
+- After them, each broadband connection has a tab of its own (for example `ACT Fiber`) with its details and
+  payments. The app fills these in again at every save, so make changes in the three tabs above or in the app;
+  anything typed on a connection's own tab is lost.
 - Row 1 holds the column names. The app finds columns by name, so you can move them. Columns you add are kept.
 - **How it is paid** is one of: `Corporate bill`, `Own monthly bill`, `Prepaid`, `Plan`.
 - **Status** is `Active` or `Closed`.
@@ -91,7 +94,7 @@ You can open and edit `Phones and Internet.xlsx` in Excel too. The app reads it 
 - The hidden last column, **ID**, lets the app find a row again. Leave it as it is; rows typed in Excel get one at
   the next save.
 - When the app saves, it writes the file fresh: colours and other formatting you add in Excel are not kept, and
-  **neither are extra tabs** (the app warns you if it finds one).
+  **neither are tabs you add yourself** (the app warns you if it finds one).
 - **Close the file in Excel** before using the app. While it is open for editing, OneDrive may report it as locked;
   the app keeps your changes and tries again.
 
