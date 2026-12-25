@@ -254,7 +254,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
    <label class="f">Account no.<input id="cAccount" maxlength="60" autocomplete="off"></label>
    <label class="f">Connection on name (whose KYC)<input id="cName" list="nameList" maxlength="120" autocomplete="off" placeholder="e.g. B Srinivas"></label>
    <div class="two">
-    <label class="f">Used by<input id="cUsedBy" maxlength="120" autocomplete="off" placeholder="person or purpose"></label>
+    <label class="f" id="cUsedByBox">Used by<input id="cUsedBy" maxlength="120" autocomplete="off" placeholder="person or purpose"></label>
     <label class="f">Center<input id="cCenter" list="centerList" maxlength="120" autocomplete="off" placeholder="e.g. Maharanipeta"></label>
    </div>
    <div class="two">
@@ -802,21 +802,54 @@ function connectionsView() {
   const shown=all.filter(test).filter(c=>words.every(w=>norm([c.title,c.number,String(c.number||'').replace(/\D/g,''),c.account,c.name,c.usedBy,c.center,c.provider,c.plan,c.notes].join(' ')).includes(w)));
   const chip=(key,label)=>'<button type="button" data-action="connFilter" data-id="'+key+'" aria-pressed="'+(connFilter===key)+'">'+label+' ('+counts[key]+')</button>';
   const paidText=c=>({'corporate bill':'Corporate bill','own monthly bill':'Own bill','prepaid':'Prepaid','plan':'Plan'}[billingOf(c)]||c.billing||'');
-  const rows=shown.map(c=>'<tr'+(isActive(c)?'':' class="closed"')+'><th scope="row"><button type="button" class="cell-btn" data-action="editConnection" data-id="'+esc(c.id)+'"><b>'+esc(connLabel(c))+'</b>'+
-      '<span class="sub2">'+esc([c.title&&c.number?fmtNumber(c.number):'',c.provider,norm(c.type)!=='mobile'?c.type:''].filter(Boolean).join(' · '))+'</span></button></th>'+
-    '<td>'+esc(c.account||'')+'</td><td>'+(c.name?esc(c.name):'<span class="missing">add name</span>')+'</td><td>'+esc(c.usedBy||'')+'</td><td>'+esc(c.center||'')+'</td>'+
+  // Broadband comes first, then the numbers, each group with its own columns. A broadband
+  // line has no "Used by"; it shows the last payment and when to renew instead.
+  const groups=planGroups();
+  const sectionOf=c=>norm(c.type)==='broadband'?'Broadband':isMobile(c)?'Mobiles':norm(c.type)==='landline'?'Landlines':'Other';
+  const lastPayment=c=>groups.find(g=>g.connection===c)?.payments.find(p=>isIso(p.paid));
+  const renewal=c=>{
+    const prepaid=billingOf(c)==='prepaid';
+    const end=prepaid?(isIso(c.validTill)?c.validTill:''):groups.find(g=>g.connection===c)?.current?.to;
+    if (!end) return null;
+    const days=daysBetween(today(),end);
+    return {end,month:monthName(end),kind:days<0?'overdue':days<=(prepaid?PREPAID_WARN_DAYS:PLAN_WARN_DAYS)?'soon':'open',
+      left:days<0?'ended '+plural(-days,'day')+' ago':days===0?'ends today':plural(days,'day')+' left'};
+  };
+  const paymentCells=c=>{
+    const p=lastPayment(c), r=renewal(c);
+    return '<td>'+(p?esc(showDate(p.paid))+'<span class="sub2">'+esc(money(p.amount)||'')+'</span>':'<span class="muted">—</span>')+'</td>'+
+      '<td>'+(r?'<span class="pill '+r.kind+'">'+esc(r.month)+'</span><span class="sub2">'+esc(shortDate(r.end))+' · '+esc(r.left)+'</span>':'<span class="muted">—</span>')+'</td>';
+  };
+  const row=(c,broadband)=>'<tr'+(isActive(c)?'':' class="closed"')+'><th scope="row"><button type="button" class="cell-btn" data-action="editConnection" data-id="'+esc(c.id)+'"><b>'+esc(connLabel(c))+'</b>'+
+      '<span class="sub2">'+esc([c.title&&c.number?fmtNumber(c.number):'',c.provider,broadband||norm(c.type)==='mobile'?'':c.type,broadband&&!isActive(c)?'closed':''].filter(Boolean).join(' · '))+'</span></button></th>'+
+    '<td>'+esc(c.account||'')+'</td><td>'+(c.name?esc(c.name):'<span class="missing">add name</span>')+'</td>'+(broadband?'':'<td>'+esc(c.usedBy||'')+'</td>')+'<td>'+esc(c.center||'')+'</td>'+
     '<td>'+esc(isIso(c.connected)?showDate(c.connected):c.connected||'')+'</td><td>'+esc(paidText(c))+(c.plan?'<span class="sub2">'+esc(c.plan)+'</span>':'')+
       (isIso(c.validTill)?'<span class="sub2">till '+esc(shortDate(c.validTill))+'</span>':'')+'</td>'+
-    '<td>'+(isActive(c)?'':'<span class="pill closed">Closed</span>')+'</td></tr>').join('');
-  const cards=shown.map(c=>'<button type="button" class="li" data-action="editConnection" data-id="'+esc(c.id)+'"><span style="min-width:0"><b>'+esc(connLabel(c))+'</b>'+
-    '<span class="s'+(c.name?'':' missing')+'">'+esc(c.name?[c.name,c.center||c.usedBy].filter(Boolean).join(' · '):'Name not filled in'+(c.usedBy?' · '+c.usedBy:''))+'</span></span>'+
-    '<span class="tiny muted" style="text-align:right">'+esc(c.provider||'')+(isActive(c)?'':'<br>closed')+'</span></button>').join('');
+    (broadband?paymentCells(c):'<td>'+(isActive(c)?'':'<span class="pill closed">Closed</span>')+'</td>')+'</tr>';
+  const table=(list,broadband)=>{
+    const headings=['Connection','Account no.','Connection on name',...(broadband?[]:['Used by']),'Center','Connected','How paid',...(broadband?['Last paid','Renewal month']:['Status'])];
+    return '<div class="scroll wide-only"><table class="t nw" style="min-width:980px"><thead><tr>'+headings.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+list.map(c=>row(c,broadband)).join('')+'</tbody></table></div>';
+  };
+  const card=(c,broadband)=>{
+    const p=broadband?lastPayment(c):null, r=broadband?renewal(c):null;
+    const payment=[p?'Last paid '+showDate(p.paid):'',r?'renew '+r.month+' ('+r.left+')':''].filter(Boolean).join(' · ');
+    const usedBy=broadband?'':c.usedBy;
+    return '<button type="button" class="li" data-action="editConnection" data-id="'+esc(c.id)+'"><span style="min-width:0"><b>'+esc(connLabel(c))+'</b>'+
+      '<span class="s'+(c.name?'':' missing')+'">'+esc(c.name?[c.name,c.center||usedBy].filter(Boolean).join(' · '):'Name not filled in'+(usedBy?' · '+usedBy:''))+'</span>'+
+      (payment?'<span class="s">'+esc(payment)+'</span>':'')+'</span>'+
+      '<span class="tiny muted" style="text-align:right">'+esc(c.provider||'')+(isActive(c)?'':'<br>closed')+'</span></button>';
+  };
+  const sections=['Broadband','Mobiles','Landlines','Other'].map(title=>({title,list:shown.filter(c=>sectionOf(c)===title)})).filter(s=>s.list.length)
+    .map(s=>{
+      const broadband=s.title==='Broadband';
+      return '<section class="stack" style="gap:8px"><h2 class="sub">'+s.title+' <span class="muted">('+s.list.length+')</span></h2>'+
+        table(s.list,broadband)+'<div class="list narrow-only">'+s.list.map(c=>card(c,broadband)).join('')+'</div></section>';
+    }).join('');
   return '<div class="stack">'+
     '<div class="between"><h1 class="title">Connections</h1><button type="button" class="primary" data-action="newConnection">+ New connection</button></div>'+
-    '<div class="row" style="justify-content:space-between"><div class="chips" role="group" aria-label="Show">'+chip('all','All')+chip('mobile','Mobiles')+chip('broadband','Broadband')+chip('missing','Name missing')+(counts.closed?chip('closed','Closed'):'')+'</div>'+
+    '<div class="row" style="justify-content:space-between"><div class="chips" role="group" aria-label="Show">'+chip('all','All')+chip('broadband','Broadband')+chip('mobile','Mobiles')+chip('missing','Name missing')+(counts.closed?chip('closed','Closed'):'')+'</div>'+
       '<label class="f" style="flex:0 1 300px">Search<input type="search" id="connSearch" value="'+esc(connSearch)+'" autocomplete="off" placeholder="number, name, center…"></label></div>'+
-    (shown.length?'<div class="scroll wide-only"><table class="t nw" style="min-width:980px"><thead><tr><th scope="col">Connection</th><th scope="col">Account no.</th><th scope="col">Connection on name</th><th scope="col">Used by</th><th scope="col">Center</th><th scope="col">Connected</th><th scope="col">How paid</th><th scope="col"><span class="wide-only">Status</span></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-      '<div class="list narrow-only">'+cards+'</div>'
+    (shown.length?sections
       :emptyState(all.length?'No connections match.':'No connections yet. Add your first mobile number or broadband line.',all.length?'':'<button type="button" class="primary" data-action="newConnection">+ New connection</button>'))+
     '<p class="tiny muted">'+plural(shown.length,'connection')+' shown. Tap one to see or change its details.</p></div>';
 }
@@ -901,6 +934,7 @@ function openConnection(record=null) {
 function connUpdated() {
   const type=radioValue('ctype'), billing=radioValue('billing');
   get('cNumberLabel').textContent=type==='Broadband'?'User ID / number':type==='Landline'?'Phone number':'Mobile number';
+  get('cUsedByBox').hidden=type==='Broadband';
   get('cValidBox').hidden=billing!=='Prepaid';
   get('cRentBox').hidden=!['Own monthly bill','Prepaid'].includes(billing);
 }

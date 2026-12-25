@@ -529,7 +529,9 @@
     row(n => textCell('A' + n, 'Connection ID') + textCell('B' + n, connection.id || ''), true);
     row();
     line('Details', STYLE.title);
-    const fields = [...details.columns.map(([key, title, type]) => [title, type, connection[key]]),
+    // A broadband line has no "Used by" row unless something was entered there.
+    const shown = details.columns.filter(([key]) => !(key === 'usedBy' && norm(connection.type) === 'broadband' && !connection[key]));
+    const fields = [...shown.map(([key, title, type]) => [title, type, connection[key]]),
       ...(data.extra?.connections || []).map(title => [title, 'extra', connection.extra?.[title]])];
     for (const [title, type, value] of fields)
       row(n => textCell('A' + n, title) + leftAligned(cell('B' + n, type, value) || blankCell('B' + n, type)));

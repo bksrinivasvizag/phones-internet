@@ -72,6 +72,7 @@ Then tick who may open it under **Admin → Access**.
   the empty rows, *Months*, *Plan from* and *Plan to* work themselves out from *Paid on* and *Plan*.
 - **Connections**: every number and line, with filters (Mobiles, Broadband, Name missing, Closed) and search.
   Tap one to change it. When a number is given up, set **Status → Closed** instead of deleting it; its history stays.
+  The list is grouped, **Broadband** first; that group shows each line’s last payment and renewal month instead of *Used by*.
 - The badge at the top shows the sync state, as in the ledger app: **Saved to OneDrive**, **N changes not synced**,
   **Offline · N changes waiting**, or **Not signed in**.
 - **Two devices at once:** if another device saved first, the app gets the newer file and applies your changes on
