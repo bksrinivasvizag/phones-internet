@@ -402,9 +402,10 @@
         cell(letter(i) + n, type, key ? record[key] : record.extra?.[title])).join(''));
       if (!records.length) line('Nothing entered yet.');
     };
-    const newest = field => (a, b) => String(b[field] || '').localeCompare(String(a[field] || ''));
-    const paidPlans = (data.plans || []).filter(p => mine(p.connection)).sort(newest('paid'));
-    const paidBills = (data.bills || []).filter(b => mine(b.bill)).sort(newest('month'));
+    // Oldest first, so the latest payment is the last row.
+    const oldest = field => (a, b) => String(a[field] || '').localeCompare(String(b[field] || ''));
+    const paidPlans = (data.plans || []).filter(p => mine(p.connection)).sort(oldest('paid'));
+    const paidBills = (data.bills || []).filter(b => mine(b.bill)).sort(oldest('month'));
     const monthly = norm(connection.billing) === 'own monthly bill';
     if (paidPlans.length || !monthly) table(plans, 'connection', paidPlans);
     if (paidBills.length || monthly) table(bills, 'bill', paidBills);

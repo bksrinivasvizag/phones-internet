@@ -81,7 +81,7 @@ You can open and edit `Phones and Internet.xlsx` in Excel too. The app reads it 
 
 - Three tabs: **Connections**, **Monthly bills** and **Plan payments**. Keep their names.
 - After them, each broadband connection has a tab of its own (for example `ACT Fiber`) with its details and
-  payments. The app fills these in again at every save, so make changes in the three tabs above or in the app;
+  payments, oldest first so the latest is the last row. The app fills these in again at every save, so make changes in the three tabs above or in the app;
   anything typed on a connection's own tab is lost.
 - Row 1 holds the column names. The app finds columns by name, so you can move them. Columns you add are kept.
 - **How it is paid** is one of: `Corporate bill`, `Own monthly bill`, `Prepaid`, `Plan`.
